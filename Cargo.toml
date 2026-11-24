@@ -15,7 +15,7 @@ repository = "https://codeberg.org/ckgxrg/dwsh"
 
 [workspace.dependencies]
 relm4 = "0.11.0"
-gtk4-layer-shell = "0.8.1"
+gtk4-layer-shell = "0.9.0"
 gtk4 = "0.11.5"
 
 wayle-core = "0.1.2"
