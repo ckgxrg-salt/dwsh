@@ -74,6 +74,7 @@ impl AsyncComponent for Media {
                 #[wrap(Some)]
                 set_start_widget = &gtk::Button {
                     set_tooltip_text: Some("Previous Player"),
+                    set_icon_name: "go-previous-symbolic",
                     #[watch]
                     set_visible: model.players.len() > 1,
 
@@ -104,6 +105,7 @@ impl AsyncComponent for Media {
                 #[wrap(Some)]
                 set_end_widget = &gtk::Button {
                     set_tooltip_text: Some("Next Player"),
+                    set_icon_name: "go-next-symbolic",
                     #[watch]
                     set_visible: model.players.len() > 1,
 
