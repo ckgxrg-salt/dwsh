@@ -45,16 +45,19 @@ impl SimpleComponent for Dashboard {
             set_title: Some("dwsh-dashboard"),
             set_namespace: Some("dwsh-dashboard"),
 
-            #[name(grid)]
-            gtk::Grid {
-                set_column_homogeneous: true,
+            #[name(canvas)]
+            gtk::Fixed {
+                #[name(grid)]
+                put[0.0, 0.0] = &gtk::Grid {
+                    set_column_homogeneous: true,
 
-                attach[0, 0, 4, 6] = model.stats.widget(),
-                attach[4, 0, 6, 6] = model.calendar.widget(),
-                attach[10, 0, 4, 6] = model.switches.widget(),
-                attach[0, 6, 14, 4] = model.quote.widget(),
-                attach[0, 10, 7, 6] = model.media.widget(),
-                attach[7, 10, 7, 6] = model.systray.widget(),
+                    attach[0, 0, 4, 6] = model.stats.widget(),
+                    attach[4, 0, 6, 6] = model.calendar.widget(),
+                    attach[10, 0, 4, 6] = model.switches.widget(),
+                    attach[0, 6, 14, 4] = model.quote.widget(),
+                    attach[0, 10, 7, 6] = model.media.widget(),
+                    attach[7, 10, 7, 6] = model.systray.widget(),
+                }
             }
         }
     }
@@ -80,7 +83,7 @@ impl SimpleComponent for Dashboard {
             systray,
         };
         let widgets = view_output!();
-        layout::watch_monitor(&root, &widgets.grid);
+        layout::watch_monitor(&root, &widgets.canvas, &widgets.grid);
         ComponentParts { model, widgets }
     }
 

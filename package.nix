@@ -6,6 +6,7 @@
   librsvg,
   gtk4,
   gtk4-layer-shell,
+  scaleFactor ? 1.0,
 }:
 rustPlatform.buildRustPackage {
   pname = "dwsh";
@@ -17,6 +18,8 @@ rustPlatform.buildRustPackage {
   nativeBuildInputs = [
     pkg-config
   ];
+
+  env.DWSH_SCALE_FACTOR = toString scaleFactor;
 
   buildInputs = [
     pango

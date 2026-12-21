@@ -1,7 +1,9 @@
 use std::{cell::Cell, rc::Rc};
 
-use gtk4::{Grid, Window, gdk, glib, prelude::*};
+use gtk4::{Fixed, Grid, Window, gdk, glib, gsk, prelude::*};
 use relm4::prelude::*;
+
+const SCALE_FACTOR: f32 = include!(concat!(env!("OUT_DIR"), "/scale_factor.rs"));
 
 // The original dashboard's footprint on a 2880×1800 logical display.
 const DESIGN_WIDTH: i32 = 1312;
@@ -18,7 +20,13 @@ fn panel_size(width: i32, height: i32) -> (i32, i32) {
     (width, height)
 }
 
-fn resize(window: &Window, grid: &Grid, monitor: &gdk::Monitor) {
+fn scaled_size(width: i32, height: i32, scale: f32) -> (i32, i32) {
+    // GtkFixed rounds transformed bounds down; leave room for the last pixel.
+    let scaled = |length: i32| (length as f32 * scale).ceil() as i32;
+    (scaled(width), scaled(height))
+}
+
+fn resize(window: &Window, canvas: &Fixed, grid: &Grid, monitor: &gdk::Monitor) {
     // GDK already accounts for the compositor's scale factor.
     let geometry = monitor.geometry();
     let (width, height) = panel_size(geometry.width(), geometry.height());
@@ -29,10 +37,18 @@ fn resize(window: &Window, grid: &Grid, monitor: &gdk::Monitor) {
     grid.set_class_active("compact", compact);
     grid.set_column_spacing(if compact { 12 } else { 20 });
     grid.set_row_spacing(if compact { 8 } else { 10 });
+
+    // Lay out at the original size, then transform both drawing and hit testing.
+    let scale = SCALE_FACTOR
+        .min(geometry.width() as f32 / width as f32)
+        .min(geometry.height() as f32 / height as f32);
+    grid.set_size_request(width, height);
+    canvas.set_child_transform(grid, Some(&gsk::Transform::new().scale(scale, scale)));
+    let (width, height) = scaled_size(width, height, scale);
     window.set_default_size(width, height);
 }
 
-pub(super) fn watch_monitor(window: &Window, grid: &Grid) {
+pub(super) fn watch_monitor(window: &Window, canvas: &Fixed, grid: &Grid) {
     let current = Rc::new(Cell::new(None::<(gdk::Monitor, glib::SignalHandlerId)>));
     let disconnect = {
         let current = current.clone();
@@ -46,8 +62,10 @@ pub(super) fn watch_monitor(window: &Window, grid: &Grid) {
         #[weak]
         window,
         #[weak]
+        canvas,
+        #[weak]
         grid,
-        move |monitor: &gdk::Monitor| resize(&window, &grid, monitor)
+        move |monitor: &gdk::Monitor| resize(&window, &canvas, &grid, monitor)
     );
     let follow = {
         let disconnect = disconnect.clone();
@@ -75,10 +93,18 @@ pub(super) fn watch_monitor(window: &Window, grid: &Grid) {
 
 #[cfg(test)]
 mod tests {
-    use super::panel_size;
+    use super::*;
 
     #[test]
-    fn adapts_to_logical_output_size() {
+    fn dynamic_sizing_scaled() {
+        let (width, height) = panel_size(2560, 1440);
+        assert_eq!(scaled_size(width, height, 1.0), (1166, 752));
+        assert_eq!(scaled_size(width, height, 0.8), (933, 602));
+        assert_eq!(scaled_size(width, height, 1.25), (1458, 940));
+    }
+
+    #[test]
+    fn dynamic_sizing_resolution() {
         assert_eq!(panel_size(2880, 1800), (1312, 940));
         assert_eq!(panel_size(2560, 1440), (1166, 752));
         assert_eq!(panel_size(1920, 1080), (960, 680));
