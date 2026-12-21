@@ -5,6 +5,7 @@ use gtk4_layer_shell::{Layer, LayerShell};
 use relm4::prelude::*;
 
 mod calendar;
+mod layout;
 mod media;
 mod quote;
 mod stats;
@@ -44,11 +45,9 @@ impl SimpleComponent for Dashboard {
             set_title: Some("dwsh-dashboard"),
             set_namespace: Some("dwsh-dashboard"),
 
+            #[name(grid)]
             gtk::Grid {
-                set_row_spacing: 10,
-                set_column_spacing: 20,
-                set_halign: gtk::Align::Center,
-                set_valign: gtk::Align::Center,
+                set_column_homogeneous: true,
 
                 attach[0, 0, 4, 6] = model.stats.widget(),
                 attach[4, 0, 6, 6] = model.calendar.widget(),
@@ -81,6 +80,7 @@ impl SimpleComponent for Dashboard {
             systray,
         };
         let widgets = view_output!();
+        layout::watch_monitor(&root, &widgets.grid);
         ComponentParts { model, widgets }
     }
 

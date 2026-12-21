@@ -64,14 +64,10 @@ impl AsyncComponent for Media {
         gtk::Box {
             add_css_class: "panel",
             set_orientation: gtk4::Orientation::Vertical,
-            set_size_request: (630, 360),
-            set_halign: gtk::Align::Center,
-            set_valign: gtk::Align::Center,
+            add_css_class: "media",
 
             gtk::CenterBox {
-                set_size_request: (630, 60),
-                set_halign: gtk::Align::Center,
-                set_valign: gtk::Align::Center,
+                add_css_class: "player-header",
 
                 #[wrap(Some)]
                 set_start_widget = &gtk::Button {
@@ -108,21 +104,21 @@ impl AsyncComponent for Media {
 
             if model.active_player.is_some() {
                 gtk::Grid {
-                    set_margin_top: 20,
-                    set_margin_start: 10,
-                    set_margin_end: 10,
+                    add_css_class: "player-controls",
                     set_row_spacing: 10,
                     set_column_spacing: 10,
-                    set_halign: gtk::Align::Center,
+                    set_hexpand: true,
+                    set_vexpand: true,
                     set_valign: gtk::Align::Center,
 
                     attach[0, 0, 1, 2] = &gtk::Image {
                         #[watch]
                         set_from_file: model.cover_art.as_deref(),
                         set_valign: gtk::Align::Center,
-                        set_pixel_size: 144,
+                        add_css_class: "cover",
                     },
                     attach[1, 0, 3, 1] = &gtk::Label {
+                        set_hexpand: true,
                         set_max_width_chars: 20,
                         set_ellipsize: gtk::pango::EllipsizeMode::End,
                         set_valign: gtk::Align::Center,
@@ -132,6 +128,7 @@ impl AsyncComponent for Media {
                         set_tooltip_text: Some(&model.title),
                     },
                     attach[1, 1, 3, 1] = &gtk::Label {
+                        set_hexpand: true,
                         set_max_width_chars: 20,
                         set_ellipsize: gtk::pango::EllipsizeMode::End,
                         set_valign: gtk::Align::Center,
@@ -142,7 +139,7 @@ impl AsyncComponent for Media {
                     },
 
                     attach[0, 2, 4, 1] = &gtk::Scale {
-                        set_width_request: 610,
+                        set_hexpand: true,
 
                         #[watch]
                         set_value: model.position.as_secs_f64(),
@@ -210,7 +207,7 @@ impl AsyncComponent for Media {
                 }
             } else {
                 gtk::Label {
-                    set_size_request: (420, 200),
+                    set_vexpand: true,
                     set_halign: gtk::Align::Center,
                     set_valign: gtk::Align::Center,
                     set_label: "No Players Found",

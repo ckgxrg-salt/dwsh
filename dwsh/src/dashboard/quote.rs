@@ -26,7 +26,6 @@ impl SimpleAsyncComponent for Quote {
     view! {
         gtk::Box {
             add_css_class: "panel",
-            set_size_request: (1210, 200),
             set_spacing: 10,
 
             gtk::Button {

@@ -2,16 +2,28 @@ window {
   background: transparent;
 }
 
-box.panel,
-grid.panel {
+.panel {
   background-color: alpha(@window_bg_color, 0.75);
   border-radius: 12px;
   padding: 10px;
 }
 
-box.panel image,
-grid.panel image {
+.panel image {
   color: @window_fg_color;
+}
+
+.calendar .clock {
+  font-size: 96px;
+}
+.compact .calendar .clock {
+  font-size: 76px;
+}
+
+box.stats {
+  padding: 10px 50px;
+}
+.compact .stats {
+  padding: 10px 24px;
 }
 
 button {
@@ -51,7 +63,7 @@ button:active image {
   }
 }
 progressbar trough {
-  min-width: 200px;
+  min-width: 100px;
   min-height: 40px;
   border-radius: 12px;
   background-color: @headerbar_bg_color;
@@ -90,6 +102,38 @@ progressbar progress {
 }
 .switches button.active:hover {
   background-color: alpha(@popover_fg_color, 0.75);
+}
+
+.tray flowboxchild {
+  padding: 0;
+}
+.tray flowboxchild > button {
+  padding: 0;
+  min-width: 98px;
+  min-height: 98px;
+}
+.compact .tray flowboxchild > button {
+  min-width: 72px;
+  min-height: 72px;
+}
+
+.player-header {
+  min-height: 60px;
+}
+.compact .player-header {
+  min-height: 34px;
+}
+.player-controls {
+  margin: 20px 10px 0;
+}
+.compact .player-controls {
+  margin: 8px 0 0;
+}
+.cover {
+  -gtk-icon-size: 144px;
+}
+.compact .cover {
+  -gtk-icon-size: 96px;
 }
 
 .media .media-player .title {

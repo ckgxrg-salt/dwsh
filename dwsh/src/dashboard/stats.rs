@@ -44,7 +44,7 @@ impl AsyncComponent for Stats {
         gtk::Box {
             add_css_class: "panel",
             set_orientation: gtk::Orientation::Vertical,
-            set_size_request: (360, 360),
+            add_css_class: "stats",
 
             gtk::Box {
                 set_vexpand: true,
@@ -53,7 +53,6 @@ impl AsyncComponent for Stats {
             gtk::Box {
                 set_orientation: gtk::Orientation::Horizontal,
                 set_spacing: 10,
-                set_halign: gtk::Align::Center,
                 set_margin_top: 10,
                 set_margin_bottom: 10,
 
@@ -66,7 +65,7 @@ impl AsyncComponent for Stats {
                 },
                 gtk::ProgressBar {
                     add_css_class: "battery-bar",
-                    set_halign: gtk::Align::Fill,
+                    set_hexpand: true,
                     set_valign: gtk::Align::Center,
                     #[watch]
                     set_class_active: ("low", model.battery_state == BatteryState::Low),
@@ -83,7 +82,6 @@ impl AsyncComponent for Stats {
             gtk::Box {
                 set_orientation: gtk::Orientation::Horizontal,
                 set_spacing: 10,
-                set_halign: gtk::Align::Center,
                 set_margin_top: 10,
                 set_margin_bottom: 10,
 
@@ -94,7 +92,7 @@ impl AsyncComponent for Stats {
                 },
                 gtk::ProgressBar {
                     add_css_class: "cpu-bar",
-                    set_halign: gtk::Align::Fill,
+                    set_hexpand: true,
                     set_valign: gtk::Align::Center,
 
                     #[watch]
@@ -105,7 +103,6 @@ impl AsyncComponent for Stats {
             gtk::Box {
                 set_orientation: gtk::Orientation::Horizontal,
                 set_spacing: 10,
-                set_halign: gtk::Align::Center,
                 set_margin_top: 10,
                 set_margin_bottom: 10,
 
@@ -116,7 +113,7 @@ impl AsyncComponent for Stats {
                 },
                 gtk::ProgressBar {
                     add_css_class: "memory-bar",
-                    set_halign: gtk::Align::Fill,
+                    set_hexpand: true,
                     set_valign: gtk::Align::Center,
 
                     #[watch]

@@ -25,14 +25,13 @@ impl Component for Calendar {
     view! {
         gtk::Box {
             add_css_class: "panel",
-            set_size_request: (540, 360),
+            add_css_class: "calendar",
 
             gtk::Label {
-                inline_css: "font-size: 96px;",
+                add_css_class: "clock",
                 set_halign: gtk::Align::Center,
                 set_valign: gtk::Align::Center,
                 set_hexpand: true,
-                set_margin_end: 25,
 
                 #[watch]
                 set_label: &model.time.format("%H").to_string(),
@@ -58,11 +57,10 @@ impl Component for Calendar {
                 },
             },
             gtk::Label {
-                inline_css: "font-size: 96px;",
+                add_css_class: "clock",
                 set_halign: gtk::Align::Center,
                 set_valign: gtk::Align::Center,
                 set_hexpand: true,
-                set_margin_start: 25,
 
                 #[watch]
                 set_label: &model.time.format("%M").to_string()
