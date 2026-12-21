@@ -13,7 +13,7 @@ gtk4.workspace = true
 
 wayle-core.workspace = true
 wayle-media.workspace = true
-wayle-battery.workspace = true
+wayle-battery = { workspace = true, optional = true }
 wayle-sysinfo.workspace = true
 wayle-systray.workspace = true
 chrono.workspace = true
@@ -22,3 +22,6 @@ anyhow.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true
 futures.workspace = true
+
+[features]
+battery = ["dep:wayle-battery"]

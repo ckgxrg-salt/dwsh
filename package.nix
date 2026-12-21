@@ -7,6 +7,7 @@
   gtk4,
   gtk4-layer-shell,
   scaleFactor ? 1.0,
+  battery ? true,
 }:
 rustPlatform.buildRustPackage {
   pname = "dwsh";
@@ -20,6 +21,8 @@ rustPlatform.buildRustPackage {
   ];
 
   env.DWSH_SCALE_FACTOR = toString scaleFactor;
+
+  buildFeatures = lib.optional battery "battery";
 
   buildInputs = [
     pango
