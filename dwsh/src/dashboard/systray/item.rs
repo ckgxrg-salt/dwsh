@@ -14,9 +14,6 @@ use wayle_systray::{
 
 use std::sync::Arc;
 
-// Side length of a tray item button.
-const TRAY_ITEM_SIZE: i32 = 100;
-
 pub struct SystrayItem {
     item: Arc<TrayItem>,
     icon_name: Option<String>,
@@ -48,14 +45,10 @@ impl FactoryComponent for SystrayItem {
     type Input = SystrayItemMsg;
     type Output = ();
     type CommandOutput = SystrayItemCmd;
-    type ParentWidget = gtk::Box;
+    type ParentWidget = gtk::FlowBox;
 
     view! {
         gtk::Button {
-            set_size_request: (TRAY_ITEM_SIZE, TRAY_ITEM_SIZE),
-            set_halign: gtk::Align::Center,
-            set_valign: gtk::Align::Center,
-
             connect_clicked => SystrayItemMsg::LeftClick,
 
             #[name(image)]
