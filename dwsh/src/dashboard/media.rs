@@ -422,11 +422,8 @@ impl Media {
 }
 
 fn length_str(duration: Duration) -> String {
-    format!(
-        "{:02.0}:{:02.0}",
-        duration.as_secs_f32() / 60.0,
-        duration.as_secs_f32() % 60.0
-    )
+    let seconds = duration.as_secs();
+    format!("{:02}:{:02}", seconds / 60, seconds % 60)
 }
 
 fn playback_icon_name(state: PlaybackState) -> &'static str {
@@ -434,5 +431,19 @@ fn playback_icon_name(state: PlaybackState) -> &'static str {
         PAUSE_ICON_NAME
     } else {
         PLAY_ICON_NAME
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Duration, length_str};
+
+    #[test]
+    fn length_to_str() {
+        assert_eq!(length_str(Duration::from_millis(59_999)), "00:59");
+        assert_eq!(length_str(Duration::from_secs(60)), "01:00");
+        assert_eq!(length_str(Duration::from_secs(91)), "01:31");
+        assert_eq!(length_str(Duration::from_millis(119_999)), "01:59");
+        assert_eq!(length_str(Duration::from_secs(120)), "02:00");
     }
 }
