@@ -6,12 +6,13 @@
   librsvg,
   gtk4,
   gtk4-layer-shell,
+  aws-lc,
   scaleFactor ? 1.0,
   battery ? true,
 }:
 rustPlatform.buildRustPackage {
   pname = "dwsh";
-  version = "0.0.1";
+  version = "0.0.3";
 
   src = ./.;
   cargoHash = "sha256-gUu3PnW2ICpXof6R6xB57eThO9OwcQH7O23t0cEoEbs=";
@@ -29,6 +30,7 @@ rustPlatform.buildRustPackage {
     librsvg
     gtk4
     gtk4-layer-shell
+    aws-lc
   ];
 
   meta = {

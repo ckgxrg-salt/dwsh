@@ -5,10 +5,6 @@ use dwsh::dashboard::Dashboard;
 fn main() {
     let app = RelmApp::new("io.ckgxrg.dwsh");
 
-    if let Some(settings) = gtk4::Settings::default() {
-        settings.set_gtk_interface_color_scheme(gtk4::InterfaceColorScheme::Dark);
-    }
-
     // You couldn't find
     //
     // your CSS.
