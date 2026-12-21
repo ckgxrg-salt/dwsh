@@ -1,6 +1,6 @@
 //! Media controls from MPRIS.
 
-use gtk4::{glib::Propagation, prelude::*};
+use gtk4::{gio, glib::Propagation, prelude::*};
 use relm4::prelude::*;
 
 use futures::StreamExt;
@@ -28,6 +28,8 @@ pub struct Media {
     length: Option<Duration>,
 
     // Constant
+    player_name: String,
+    player_icon: Option<gio::Icon>,
     can_go_previous: bool,
     can_control: bool,
     can_go_next: bool,
@@ -79,15 +81,24 @@ impl AsyncComponent for Media {
                 },
                 #[wrap(Some)]
                 set_center_widget = &gtk::Box {
-                    set_spacing: 20,
+                    set_spacing: 10,
                     set_halign: gtk::Align::Center,
                     set_valign: gtk::Align::Center,
 
                     gtk::Image {
-                        set_valign: gtk::Align::Center,
-                        // TODO:
+                        set_pixel_size: 24,
                         #[watch]
-                        set_icon_name: Some("todo"),
+                        set_from_gicon?: model.player_icon.as_ref(),
+                        #[watch]
+                        set_visible: model.player_icon.is_some(),
+                    },
+                    gtk::Label {
+                        set_max_width_chars: 20,
+                        set_ellipsize: gtk::pango::EllipsizeMode::End,
+                        #[watch]
+                        set_label: &model.player_name,
+                        #[watch]
+                        set_tooltip_text: Some(&model.player_name),
                     }
                 },
                 #[wrap(Some)]
@@ -237,6 +248,8 @@ impl AsyncComponent for Media {
             position: Duration::default(),
             length: None,
 
+            player_name: String::new(),
+            player_icon: None,
             can_go_previous: false,
             can_control: false,
             can_go_next: false,
@@ -308,12 +321,9 @@ impl AsyncComponent for Media {
     ) {
         match message {
             MediaCmd::PlayerList(list) => {
-                if list.is_empty() {
-                    self.set_active_player(None, &sender);
-                } else {
-                    if self.players.is_empty() {
-                        self.set_active_player(list.first().cloned(), &sender);
-                    }
+                let active = self.active_player.as_ref();
+                if active.is_none_or(|player| !list.contains(player)) {
+                    self.set_active_player(list.first().cloned(), &sender);
                 }
                 self.players = list;
             }
@@ -359,9 +369,14 @@ impl Media {
             token.cancel();
         }
         if let Some(player) = &player {
+            self.player_name = player.identity.get();
+            self.player_icon = player.desktop_entry.get().as_deref().and_then(player_icon);
             self.can_go_previous = player.can_go_previous.get();
             self.can_control = player.can_control.get();
             self.can_go_next = player.can_go_next.get();
+        } else {
+            self.player_name.clear();
+            self.player_icon = None;
         }
         self.active_player = player;
         self.run_active_player_service(sender);
@@ -425,6 +440,21 @@ impl Media {
             self.cancellation_token = Some(token);
         }
     }
+}
+
+fn player_icon(desktop_entry: &str) -> Option<gio::Icon> {
+    let id = format!("{desktop_entry}.desktop");
+    let icon = gio::AppInfo::all()
+        .into_iter()
+        .find(|app| app.id().as_deref() == Some(id.as_str()))?
+        .icon()?;
+
+    if let Some(file_icon) = icon.downcast_ref::<gio::FileIcon>() {
+        let file = file_icon.file();
+        return file.query_exists(gio::Cancellable::NONE).then_some(icon);
+    }
+    let theme = gtk::IconTheme::for_display(&gtk::gdk::Display::default()?);
+    theme.has_gicon(&icon).then_some(icon)
 }
 
 fn length_str(duration: Duration) -> String {
