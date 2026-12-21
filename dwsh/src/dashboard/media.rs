@@ -147,7 +147,9 @@ impl AsyncComponent for Media {
                         set_range: (0.0, model.length.unwrap_or_default().as_secs_f64()),
 
                         connect_change_value[sender] => move |_, _, value| {
-                            sender.input(MediaMsg::Position(Duration::from_secs_f64(value)));
+                            if let Ok(dur) = Duration::try_from_secs_f64(value) {
+                                sender.input(MediaMsg::Position(dur));
+                            }
                             Propagation::Stop
                         }
                     },
@@ -283,12 +285,16 @@ impl AsyncComponent for Media {
                     let _ = player.next().await;
                 }
                 MediaMsg::Position(pos) => {
-                    // [`player.set_position`] seems broken here, use seek for now.
-                    // TODO: properly handle overflow
-                    let new: i64 = pos.as_micros().try_into().unwrap();
-                    let old: i64 = self.position.as_micros().try_into().unwrap();
-                    let _ = player.seek(new - old).await;
-                    self.position = pos;
+                    let (Ok(new), Ok(old)) = (
+                        i64::try_from(pos.as_micros()),
+                        i64::try_from(self.position.as_micros()),
+                    ) else {
+                        return;
+                    };
+
+                    if player.can_seek.get() && player.seek(new - old).await.is_ok() {
+                        self.position = pos;
+                    }
                 }
             }
         }
