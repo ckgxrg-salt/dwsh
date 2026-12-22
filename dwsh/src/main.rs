@@ -1,7 +1,7 @@
 use gtk4::prelude::*;
 use relm4::prelude::*;
 
-use dwsh::{bar::Bar, dashboard::Dashboard};
+use dwsh::{bar::Bar, dashboard::Dashboard, services::clock};
 
 fn main() {
     let app = RelmApp::new("io.ckgxrg.dwsh");
@@ -13,6 +13,8 @@ fn main() {
     relm4::set_global_css_with_priority(include_str!("../assets/style.css"), 1225);
 
     relm4::main_application().connect_startup(|app| {
+        clock::start_clock();
+
         let bar = Bar::builder();
         app.add_window(&bar.root);
         bar.launch(()).detach_runtime();

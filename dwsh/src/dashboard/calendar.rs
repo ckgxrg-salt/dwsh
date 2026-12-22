@@ -6,6 +6,8 @@ use relm4::prelude::*;
 use chrono::{DateTime, Local};
 use std::time::Duration;
 
+use crate::services::clock::TIME;
+
 pub struct Calendar {
     time: DateTime<Local>,
 }
@@ -73,9 +75,11 @@ impl Component for Calendar {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        watch_time(&sender);
+        TIME.subscribe(sender.command_sender(), |time| {
+            CalendarCmd::UpdateTime(*time)
+        });
 
-        let model = Calendar { time: Local::now() };
+        let model = Calendar { time: *TIME.read() };
         let widgets = view_output!();
         ComponentParts { model, widgets }
     }
@@ -90,18 +94,4 @@ impl Component for Calendar {
             CalendarCmd::UpdateTime(now) => self.time = now,
         }
     }
-}
-
-fn watch_time(sender: &ComponentSender<Calendar>) {
-    sender.command(|out, shutdown| {
-        shutdown
-            .register(async move {
-                loop {
-                    tokio::time::sleep(Duration::from_secs(1)).await;
-                    let now = Local::now();
-                    let _ = out.send(CalendarCmd::UpdateTime(now));
-                }
-            })
-            .drop_on_shutdown()
-    });
 }

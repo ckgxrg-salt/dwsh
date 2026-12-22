@@ -21,12 +21,6 @@ Divided to a 3-row grid.
 (2, 2) contains weather powered by wego
 (2, 3) contains the system tray using `system-tray`
 
-Add a pomodoro widget that do this:
-- 45-min cycle
-- Input task name and press enter to begin
-- After 45min, choose to continue another 45min or take 10min rest and switch task
-- End cycle prematurely, take 10min rest and switch task
-
 ### Quickcontrol Panel
 
 Buttons and switchs available when swiped downwards.
