@@ -40,6 +40,7 @@ impl SimpleComponent for Dashboard {
     view! {
         gtk::Window {
             init_layer_shell: (),
+            set_exclusive_zone: -1,
             set_layer: Layer::Bottom,
             set_keyboard_mode: gtk4_layer_shell::KeyboardMode::OnDemand,
             set_title: Some("dwsh-dashboard"),
