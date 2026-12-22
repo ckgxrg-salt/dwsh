@@ -4,7 +4,7 @@ use std::time::Duration;
 
 pub static TIME: SharedState<DateTime<Local>> = SharedState::new();
 
-pub fn start_clock() -> relm4::JoinHandle<()> {
+pub fn start_clock() {
     *TIME.write() = Local::now();
 
     relm4::spawn(async {
@@ -12,5 +12,5 @@ pub fn start_clock() -> relm4::JoinHandle<()> {
             tokio::time::sleep(Duration::from_secs(1)).await;
             *TIME.write() = Local::now();
         }
-    })
+    });
 }

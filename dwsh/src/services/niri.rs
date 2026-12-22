@@ -3,15 +3,16 @@ use niri_ipc::{
     socket::SOCKET_PATH_ENV,
     state::{EventStreamStatePart, WorkspacesState},
 };
+use relm4::SharedState;
 use std::{env, io};
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
     net::UnixStream,
 };
 
-use crate::bar::BarMsg;
+pub static WORKSPACES: SharedState<WorkspacesState> = SharedState::new();
 
-pub async fn watch_workspace_switch(sender: relm4::Sender<BarMsg>) -> io::Result<()> {
+pub async fn start_niri_service() -> io::Result<()> {
     let path =
         env::var_os(SOCKET_PATH_ENV).ok_or_else(|| io::Error::other("NIRI_SOCKET is not set"))?;
 
@@ -38,27 +39,17 @@ pub async fn watch_workspace_switch(sender: relm4::Sender<BarMsg>) -> io::Result
         return Err(io::Error::other("Unexpected response from niri"));
     }
 
-    let mut state = WorkspacesState::default();
-    let mut previous = None;
-
     while let Some(line) = lines.next_line().await? {
         let event = serde_json::from_str::<Event>(&line)?;
 
-        if state.apply(event).is_some() {
-            continue;
-        }
-
-        let visible = state
-            .workspaces
-            .values()
-            .any(|ws| ws.is_focused && ws.active_window_id.is_some());
-
-        if previous != Some(visible) {
-            previous = Some(visible);
-
-            if sender.send(BarMsg::SetVisible(visible)).is_err() {
-                return Ok(());
+        match event {
+            Event::WorkspacesChanged { .. }
+            | Event::WorkspaceActivated { .. }
+            | Event::WorkspaceUrgencyChanged { .. }
+            | Event::WorkspaceActiveWindowChanged { .. } => {
+                let _ = WORKSPACES.write().apply(event);
             }
+            _ => (),
         }
     }
 

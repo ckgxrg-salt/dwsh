@@ -2,9 +2,10 @@
 
 use gtk4::prelude::*;
 use gtk4_layer_shell::{Edge, Layer, LayerShell};
+use niri_ipc::state::WorkspacesState;
 use relm4::prelude::*;
 
-use crate::services::niri::watch_workspace_switch;
+use crate::services::niri::WORKSPACES;
 
 mod clock;
 
@@ -58,21 +59,12 @@ impl SimpleComponent for Bar {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let input = sender.input_sender().clone();
-        sender.command(move |_, shutdown| {
-            shutdown
-                .register(async move {
-                    if let Err(err) = watch_workspace_switch(input).await {
-                        eprintln!("Failed to watch niri workspaces: {err}");
-                    }
-                })
-                .drop_on_shutdown()
-        });
+        Self::watch_workspace_switch(sender);
 
         let clock = Clock::builder().launch(()).detach();
 
         let model = Self {
-            visible: false,
+            visible: Self::should_show(&WORKSPACES.read()),
             clock,
         };
         let widgets = view_output!();
@@ -83,5 +75,20 @@ impl SimpleComponent for Bar {
         match message {
             BarMsg::SetVisible(visible) => self.visible = visible,
         }
+    }
+}
+
+impl Bar {
+    fn should_show(state: &WorkspacesState) -> bool {
+        state
+            .workspaces
+            .values()
+            .any(|ws| ws.is_focused && ws.active_window_id.is_some())
+    }
+
+    fn watch_workspace_switch(sender: ComponentSender<Self>) {
+        WORKSPACES.subscribe(sender.input_sender(), |state| {
+            BarMsg::SetVisible(Self::should_show(state))
+        });
     }
 }

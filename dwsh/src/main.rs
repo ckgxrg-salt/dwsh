@@ -1,7 +1,11 @@
 use gtk4::prelude::*;
 use relm4::prelude::*;
 
-use dwsh::{bar::Bar, dashboard::Dashboard, services::clock};
+use dwsh::{
+    bar::Bar,
+    dashboard::Dashboard,
+    services::{clock, niri},
+};
 
 fn main() {
     let app = RelmApp::new("io.ckgxrg.dwsh");
@@ -14,6 +18,11 @@ fn main() {
 
     relm4::main_application().connect_startup(|app| {
         clock::start_clock();
+        relm4::spawn(async {
+            if let Err(err) = niri::start_niri_service().await {
+                eprintln!("niri service failed: {err}");
+            }
+        });
 
         let bar = Bar::builder();
         app.add_window(&bar.root);
