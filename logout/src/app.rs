@@ -47,6 +47,7 @@ impl SimpleComponent for Logout {
     view! {
         gtk::Window {
             init_layer_shell: (),
+            set_exclusive_zone: -1,
             set_layer: Layer::Overlay,
             set_anchor: (Edge::Left, true),
             set_anchor: (Edge::Right, true),
