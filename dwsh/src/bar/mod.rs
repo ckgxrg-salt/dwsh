@@ -8,9 +8,11 @@ use relm4::prelude::*;
 use crate::services::niri::WORKSPACES;
 
 mod clock;
+mod systray;
 mod title;
 
 use clock::Clock;
+use systray::Systray;
 use title::Title;
 
 pub struct Bar {
@@ -18,6 +20,7 @@ pub struct Bar {
 
     title: Controller<Title>,
     clock: Controller<Clock>,
+    systray: AsyncController<Systray>,
 }
 
 #[derive(Debug)]
@@ -54,6 +57,7 @@ impl SimpleComponent for Bar {
 
                 append = model.title.widget(),
                 append = model.clock.widget(),
+                append = model.systray.widget(),
             }
         }
     }
@@ -67,11 +71,13 @@ impl SimpleComponent for Bar {
 
         let title = Title::builder().launch(()).detach();
         let clock = Clock::builder().launch(()).detach();
+        let systray = Systray::builder().launch(()).detach();
 
         let model = Self {
             visible: Self::should_show(&WORKSPACES.read()),
             title,
             clock,
+            systray,
         };
         let widgets = view_output!();
         ComponentParts { model, widgets }

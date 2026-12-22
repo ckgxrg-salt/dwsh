@@ -1,0 +1,68 @@
+//! Single-row system tray for the bar.
+
+use futures::StreamExt;
+use gtk4::prelude::*;
+use relm4::prelude::*;
+use std::{collections::HashSet, sync::Arc};
+use wayle_systray::core::item::TrayItem;
+
+use crate::{common::tray_item::SystrayItem, services::wayle::tray_service};
+
+pub struct Systray {
+    items: FactoryVecDeque<SystrayItem>,
+}
+
+#[relm4::component(async, pub)]
+impl AsyncComponent for Systray {
+    type Init = ();
+    type Input = ();
+    type Output = ();
+    type CommandOutput = Vec<Arc<TrayItem>>;
+
+    view! {
+        gtk::FlowBox {
+            // Fill one item per column so the tray grows horizontally without wrapping.
+            set_orientation: gtk::Orientation::Vertical,
+            set_max_children_per_line: 1,
+            set_selection_mode: gtk::SelectionMode::None,
+            set_homogeneous: true,
+        }
+    }
+
+    async fn init(
+        _init: Self::Init,
+        root: Self::Root,
+        sender: AsyncComponentSender<Self>,
+    ) -> AsyncComponentParts<Self> {
+        let mut stream = tray_service().await.items.watch();
+        sender.command(|out, shutdown| {
+            shutdown
+                .register(async move {
+                    while let Some(items) = stream.next().await {
+                        let _ = out.send(items);
+                    }
+                })
+                .drop_on_shutdown()
+        });
+
+        let items = FactoryVecDeque::builder().launch(root.clone()).detach();
+        let model = Self { items };
+        let widgets = view_output!();
+        AsyncComponentParts { model, widgets }
+    }
+
+    async fn update_cmd(
+        &mut self,
+        value: Self::CommandOutput,
+        _sender: AsyncComponentSender<Self>,
+        _root: &Self::Root,
+    ) {
+        // Some applications register the same item under multiple bus names.
+        let mut seen = HashSet::new();
+        let mut items = self.items.guard();
+        items.clear();
+        for item in value.into_iter().filter(|item| seen.insert(item.id.get())) {
+            items.push_back(item);
+        }
+    }
+}
