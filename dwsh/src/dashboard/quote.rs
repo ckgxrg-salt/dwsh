@@ -13,14 +13,12 @@ pub struct Quote {
 }
 
 #[derive(Debug)]
-pub enum QuoteMsg {
-    RefreshQuote,
-}
+pub struct RefreshQuote;
 
 #[relm4::component(async, pub)]
 impl SimpleAsyncComponent for Quote {
     type Init = ();
-    type Input = QuoteMsg;
+    type Input = RefreshQuote;
     type Output = ();
 
     view! {
@@ -34,7 +32,7 @@ impl SimpleAsyncComponent for Quote {
 
                 set_tooltip_text: Some("Refresh quote"),
                 set_icon_name: "messenger-indicator-symbolic",
-                connect_clicked => QuoteMsg::RefreshQuote
+                connect_clicked => RefreshQuote,
             },
 
             gtk::ScrolledWindow {
@@ -73,10 +71,8 @@ impl SimpleAsyncComponent for Quote {
         AsyncComponentParts { model, widgets }
     }
 
-    async fn update(&mut self, message: Self::Input, _sender: AsyncComponentSender<Self>) {
-        match message {
-            QuoteMsg::RefreshQuote => self.text = get_fortune().await,
-        }
+    async fn update(&mut self, _message: Self::Input, _sender: AsyncComponentSender<Self>) {
+        self.text = get_fortune().await;
     }
 }
 
