@@ -9,10 +9,18 @@ use futures::StreamExt;
 use wayle_systray::{
     adapters::gtk4::Adapter,
     core::item::TrayItem,
-    types::{Coordinates, item::IconPixmap, menu::MenuItem},
+    types::{Coordinates, item::IconPixmap},
 };
 
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
+
+const MENU_REFRESH_TIMEOUT: Duration = Duration::from_millis(500);
+
+enum TrayMenu {
+    Closed,
+    Loading,
+    Open(gtk::PopoverMenu),
+}
 
 pub struct SystrayItem {
     item: Arc<TrayItem>,
@@ -20,21 +28,21 @@ pub struct SystrayItem {
     icon_name: Option<String>,
     icon_pixmap: Option<IconPixmap>,
     icon_theme_path: Option<String>,
-    menu_root: Option<MenuItem>,
+    menu: TrayMenu,
     button: Option<gtk::Button>,
     image: Option<gtk::Image>,
-    popover: Option<gtk::PopoverMenu>,
 }
 
 #[derive(Debug)]
 pub enum SystrayItemMsg {
     LeftClick,
     RightClick,
+    MenuClosed,
 }
 
 #[derive(Debug)]
 pub enum SystrayItemCmd {
-    Menu(Option<MenuItem>),
+    MenuRefreshFinished,
     Icon(Option<String>),
     IconPixmap(Vec<IconPixmap>),
     IconThemePath(Option<String>),
@@ -71,10 +79,9 @@ impl FactoryComponent for SystrayItem {
             icon_name: None,
             icon_pixmap: None,
             icon_theme_path: None,
-            menu_root: None,
+            menu: TrayMenu::Closed,
             button: None,
             image: None,
-            popover: None,
         }
     }
 
@@ -100,7 +107,6 @@ impl FactoryComponent for SystrayItem {
         self.watch_icon(&sender);
         self.watch_icon_pixmap(&sender);
         self.watch_icon_theme_path(&sender);
-        self.watch_menu(&sender);
 
         let widgets = view_output!();
         self.image = Some(widgets.image.clone());
@@ -110,18 +116,20 @@ impl FactoryComponent for SystrayItem {
     // TODO: `tracing`
     fn update(&mut self, message: Self::Input, sender: FactorySender<Self>) {
         match message {
-            SystrayItemMsg::LeftClick => {
+            SystrayItemMsg::LeftClick if !self.item.item_is_menu.get() => {
                 let item = self.item.clone();
                 relm4::spawn_local(async move {
                     let _ = item.activate(Coordinates::new(0, 0)).await;
                 });
             }
-            SystrayItemMsg::RightClick => self.toggle_menu(&sender),
+            SystrayItemMsg::LeftClick | SystrayItemMsg::RightClick => self.toggle_menu(&sender),
+            SystrayItemMsg::MenuClosed => self.detach_menu(),
         }
     }
 
-    fn update_cmd(&mut self, message: Self::CommandOutput, _sender: FactorySender<Self>) {
+    fn update_cmd(&mut self, message: Self::CommandOutput, sender: FactorySender<Self>) {
         match message {
+            SystrayItemCmd::MenuRefreshFinished => self.show_menu(&sender),
             SystrayItemCmd::Icon(value) => {
                 self.icon_name = value;
                 self.refresh_icon();
@@ -134,28 +142,63 @@ impl FactoryComponent for SystrayItem {
                 self.icon_theme_path = value;
                 self.refresh_icon();
             }
-            SystrayItemCmd::Menu(value) => self.menu_root = value,
         }
+    }
+
+    fn shutdown(&mut self, _widgets: &mut Self::Widgets, _output: relm4::Sender<Self::Output>) {
+        self.detach_menu();
     }
 }
 
 impl SystrayItem {
-    fn toggle_menu(&mut self, _sender: &FactorySender<SystrayItem>) {
-        if let Some(popover) = self.popover.as_ref()
-            && popover.is_visible()
-        {
-            popover.popdown();
+    fn toggle_menu(&mut self, sender: &FactorySender<Self>) {
+        match &self.menu {
+            TrayMenu::Open(popover) => popover.popdown(),
+            TrayMenu::Loading => {}
+            TrayMenu::Closed => {
+                self.menu = TrayMenu::Loading;
+                let item = self.item.clone();
+                sender.oneshot_command(async move {
+                    // Ask lazy menus to populate. On failure or timeout, use Wayle's cache.
+                    let _ = tokio::time::timeout(MENU_REFRESH_TIMEOUT, item.refresh_menu()).await;
+                    SystrayItemCmd::MenuRefreshFinished
+                });
+            }
+        }
+    }
+
+    fn show_menu(&mut self, sender: &FactorySender<Self>) {
+        self.menu = TrayMenu::Closed;
+        // The bar may have disappeared while the D-Bus request was in flight.
+        let Some(button) = self.button.as_ref().filter(|button| button.is_mapped()) else {
+            return;
+        };
+
+        let popover = Adapter::build_popover(&self.item);
+        if popover.menu_model().is_none_or(|menu| menu.n_items() == 0) {
+            // Some applications only provide ContextMenu(), not a D-Bus menu model.
+            let item = self.item.clone();
+            relm4::spawn_local(async move {
+                let _ = item.context_menu(Coordinates::new(0, 0)).await;
+            });
             return;
         }
 
-        let popover = Adapter::build_popover(&self.item);
-
-        if let Some(button) = self.button.as_ref() {
-            popover.set_parent(button);
-        }
-
+        let input = sender.input_sender().clone();
+        popover.connect_closed(move |_| {
+            // Detach after GTK has finished closing the popover.
+            let _ = input.send(SystrayItemMsg::MenuClosed);
+        });
+        popover.set_parent(button);
         popover.popup();
-        self.popover = Some(popover);
+        self.menu = TrayMenu::Open(popover);
+    }
+
+    fn detach_menu(&mut self) {
+        if let TrayMenu::Open(popover) = &self.menu {
+            popover.unparent();
+        }
+        self.menu = TrayMenu::Closed;
     }
 
     fn watch_icon(&self, sender: &FactorySender<SystrayItem>) {
@@ -232,19 +275,5 @@ impl SystrayItem {
         } else {
             image.set_icon_name(Some("missing-icon-name"));
         }
-    }
-
-    fn watch_menu(&self, sender: &FactorySender<SystrayItem>) {
-        let mut stream = self.item.menu.watch();
-
-        sender.command(|out, shutdown| {
-            shutdown
-                .register(async move {
-                    while let Some(value) = stream.next().await {
-                        let _ = out.send(SystrayItemCmd::Menu(value));
-                    }
-                })
-                .drop_on_shutdown()
-        });
     }
 }
