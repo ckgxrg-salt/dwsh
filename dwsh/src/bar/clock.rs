@@ -11,17 +11,11 @@ pub struct Clock {
     time: DateTime<Local>,
 }
 
-#[derive(Debug)]
-pub enum ClockCmd {
-    UpdateTime(DateTime<Local>),
-}
-
 #[relm4::component(pub)]
-impl Component for Clock {
+impl SimpleComponent for Clock {
     type Init = ();
-    type Input = ();
+    type Input = DateTime<Local>;
     type Output = ();
-    type CommandOutput = ClockCmd;
 
     view! {
         gtk::Box {
@@ -45,21 +39,14 @@ impl Component for Clock {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        TIME.subscribe(sender.command_sender(), |time| ClockCmd::UpdateTime(*time));
+        TIME.subscribe(sender.input_sender(), |time| *time);
 
         let model = Clock { time: *TIME.read() };
         let widgets = view_output!();
         ComponentParts { model, widgets }
     }
 
-    fn update_cmd(
-        &mut self,
-        message: Self::CommandOutput,
-        _sender: ComponentSender<Self>,
-        _root: &Self::Root,
-    ) {
-        match message {
-            ClockCmd::UpdateTime(now) => self.time = now,
-        }
+    fn update(&mut self, now: Self::Input, _sender: ComponentSender<Self>) {
+        self.time = now;
     }
 }

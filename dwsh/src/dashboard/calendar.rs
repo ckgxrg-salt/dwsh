@@ -11,17 +11,11 @@ pub struct Calendar {
     time: DateTime<Local>,
 }
 
-#[derive(Debug)]
-pub enum CalendarCmd {
-    UpdateTime(DateTime<Local>),
-}
-
 #[relm4::component(pub)]
-impl Component for Calendar {
+impl SimpleComponent for Calendar {
     type Init = ();
-    type Input = ();
+    type Input = DateTime<Local>;
     type Output = ();
-    type CommandOutput = CalendarCmd;
 
     view! {
         gtk::Box {
@@ -74,23 +68,14 @@ impl Component for Calendar {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        TIME.subscribe(sender.command_sender(), |time| {
-            CalendarCmd::UpdateTime(*time)
-        });
+        TIME.subscribe(sender.input_sender(), |time| *time);
 
         let model = Calendar { time: *TIME.read() };
         let widgets = view_output!();
         ComponentParts { model, widgets }
     }
 
-    fn update_cmd(
-        &mut self,
-        message: Self::CommandOutput,
-        _sender: ComponentSender<Self>,
-        _root: &Self::Root,
-    ) {
-        match message {
-            CalendarCmd::UpdateTime(now) => self.time = now,
-        }
+    fn update(&mut self, now: Self::Input, _sender: ComponentSender<Self>) {
+        self.time = now;
     }
 }
