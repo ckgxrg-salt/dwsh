@@ -6,7 +6,7 @@ members = ["dwsh", "logout"]
 pedantic = "warn"
 
 [workspace.package]
-version = "0.0.1"
+version = "0.0.4"
 authors = ["ckgxrg <ckgxrg@ckgxrg.io>"]
 edition = "2024"
 license = "BSD 2 Clause"

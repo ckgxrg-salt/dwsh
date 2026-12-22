@@ -12,7 +12,7 @@
 }:
 rustPlatform.buildRustPackage {
   pname = "dwsh";
-  version = "0.0.3";
+  version = "0.0.4";
 
   src = ./.;
   cargoHash = "sha256-gUu3PnW2ICpXof6R6xB57eThO9OwcQH7O23t0cEoEbs=";
