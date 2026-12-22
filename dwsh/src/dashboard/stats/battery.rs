@@ -6,7 +6,7 @@ use relm4::prelude::*;
 use wayle_battery::types::{DeviceState, WarningLevel};
 use wayle_core::watch_all;
 
-use crate::services::battery_service;
+use crate::services::wayle::battery_service;
 
 #[derive(Debug, PartialEq, Eq)]
 enum BatteryState {
