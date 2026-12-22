@@ -8,12 +8,15 @@ use relm4::prelude::*;
 use crate::services::niri::WORKSPACES;
 
 mod clock;
+mod title;
 
 use clock::Clock;
+use title::Title;
 
 pub struct Bar {
     visible: bool,
 
+    title: Controller<Title>,
     clock: Controller<Clock>,
 }
 
@@ -49,6 +52,7 @@ impl SimpleComponent for Bar {
                 set_height_request: 100,
                 add_css_class: "bar",
 
+                append = model.title.widget(),
                 append = model.clock.widget(),
             }
         }
@@ -61,10 +65,12 @@ impl SimpleComponent for Bar {
     ) -> ComponentParts<Self> {
         Self::watch_workspace_switch(sender);
 
+        let title = Title::builder().launch(()).detach();
         let clock = Clock::builder().launch(()).detach();
 
         let model = Self {
             visible: Self::should_show(&WORKSPACES.read()),
+            title,
             clock,
         };
         let widgets = view_output!();

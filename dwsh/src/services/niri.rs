@@ -1,7 +1,7 @@
 use niri_ipc::{
     Event, Reply, Request, Response,
     socket::SOCKET_PATH_ENV,
-    state::{EventStreamStatePart, WorkspacesState},
+    state::{EventStreamStatePart, WindowsState, WorkspacesState},
 };
 use relm4::SharedState;
 use std::{env, io};
@@ -11,6 +11,7 @@ use tokio::{
 };
 
 pub static WORKSPACES: SharedState<WorkspacesState> = SharedState::new();
+pub static WINDOWS: SharedState<WindowsState> = SharedState::new();
 
 pub async fn start_niri_service() -> io::Result<()> {
     let path =
@@ -48,6 +49,15 @@ pub async fn start_niri_service() -> io::Result<()> {
             | Event::WorkspaceUrgencyChanged { .. }
             | Event::WorkspaceActiveWindowChanged { .. } => {
                 let _ = WORKSPACES.write().apply(event);
+            }
+            Event::WindowsChanged { .. }
+            | Event::WindowOpenedOrChanged { .. }
+            | Event::WindowClosed { .. }
+            | Event::WindowFocusChanged { .. }
+            | Event::WindowFocusTimestampChanged { .. }
+            | Event::WindowUrgencyChanged { .. }
+            | Event::WindowLayoutsChanged { .. } => {
+                let _ = WINDOWS.write().apply(event);
             }
             _ => (),
         }

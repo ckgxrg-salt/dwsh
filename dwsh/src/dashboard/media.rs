@@ -9,7 +9,7 @@ use tokio_util::sync::CancellationToken;
 use wayle_core::watch_all;
 use wayle_media::{core::player::Player, types::PlaybackState};
 
-use crate::services::wayle::media_service;
+use crate::{services::wayle::media_service, utils::app_icon};
 
 static PAUSE_ICON_NAME: &str = "media-playback-pause-symbolic";
 static PLAY_ICON_NAME: &str = "media-playback-start-symbolic";
@@ -372,7 +372,7 @@ impl Media {
         }
         if let Some(player) = &player {
             self.player_name = player.identity.get();
-            self.player_icon = player.desktop_entry.get().as_deref().and_then(player_icon);
+            self.player_icon = player.desktop_entry.get().as_deref().and_then(app_icon);
             self.can_go_previous = player.can_go_previous.get();
             self.can_control = player.can_control.get();
             self.can_go_next = player.can_go_next.get();
@@ -442,21 +442,6 @@ impl Media {
             self.cancellation_token = Some(token);
         }
     }
-}
-
-fn player_icon(desktop_entry: &str) -> Option<gio::Icon> {
-    let id = format!("{desktop_entry}.desktop");
-    let icon = gio::AppInfo::all()
-        .into_iter()
-        .find(|app| app.id().as_deref() == Some(id.as_str()))?
-        .icon()?;
-
-    if let Some(file_icon) = icon.downcast_ref::<gio::FileIcon>() {
-        let file = file_icon.file();
-        return file.query_exists(gio::Cancellable::NONE).then_some(icon);
-    }
-    let theme = gtk::IconTheme::for_display(&gtk::gdk::Display::default()?);
-    theme.has_gicon(&icon).then_some(icon)
 }
 
 fn length_str(duration: Duration) -> String {
