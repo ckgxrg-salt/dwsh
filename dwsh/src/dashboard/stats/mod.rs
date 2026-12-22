@@ -8,7 +8,7 @@ use gtk4::prelude::*;
 use relm4::prelude::*;
 use wayle_core::watch_all;
 
-use crate::services::sysinfo_service;
+use crate::services::wayle::sysinfo_service;
 
 pub struct Stats {
     #[cfg(feature = "battery")]

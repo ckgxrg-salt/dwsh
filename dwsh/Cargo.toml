@@ -17,11 +17,13 @@ wayle-battery = { workspace = true, optional = true }
 wayle-sysinfo.workspace = true
 wayle-systray.workspace = true
 chrono.workspace = true
+niri-ipc.workspace = true
 
 anyhow.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true
 futures.workspace = true
+serde_json.workspace = true
 
 [features]
 battery = ["dep:wayle-battery"]

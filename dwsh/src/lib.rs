@@ -1,3 +1,3 @@
+pub mod bar;
 pub mod dashboard;
-// pub mod quickcontrol;
 pub mod services;

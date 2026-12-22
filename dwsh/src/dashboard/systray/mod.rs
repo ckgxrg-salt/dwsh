@@ -10,7 +10,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use wayle_systray::core::item::TrayItem;
 
-use crate::services::tray_service;
+use crate::services::wayle::tray_service;
 use item::SystrayItem;
 
 pub struct Systray {

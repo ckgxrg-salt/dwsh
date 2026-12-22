@@ -9,7 +9,7 @@ use tokio_util::sync::CancellationToken;
 use wayle_core::watch_all;
 use wayle_media::{core::player::Player, types::PlaybackState};
 
-use crate::services::media_service;
+use crate::services::wayle::media_service;
 
 static PAUSE_ICON_NAME: &str = "media-playback-pause-symbolic";
 static PLAY_ICON_NAME: &str = "media-playback-start-symbolic";
