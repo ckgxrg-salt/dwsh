@@ -6,8 +6,14 @@ use relm4::prelude::*;
 
 use crate::services::niri::watch_workspace_switch;
 
+mod clock;
+
+use clock::Clock;
+
 pub struct Bar {
     visible: bool,
+
+    clock: Controller<Clock>,
 }
 
 #[derive(Debug)]
@@ -41,6 +47,8 @@ impl SimpleComponent for Bar {
             gtk::Box {
                 set_height_request: 100,
                 add_css_class: "bar",
+
+                append = model.clock.widget(),
             }
         }
     }
@@ -60,7 +68,13 @@ impl SimpleComponent for Bar {
                 })
                 .drop_on_shutdown()
         });
-        let model = Self { visible: false };
+
+        let clock = Clock::builder().launch(()).detach();
+
+        let model = Self {
+            visible: false,
+            clock,
+        };
         let widgets = view_output!();
         ComponentParts { model, widgets }
     }

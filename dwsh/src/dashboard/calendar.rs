@@ -4,7 +4,6 @@ use gtk4::prelude::*;
 use relm4::prelude::*;
 
 use chrono::{DateTime, Local};
-use std::time::Duration;
 
 use crate::services::clock::TIME;
 
