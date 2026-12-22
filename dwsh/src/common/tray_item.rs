@@ -16,6 +16,7 @@ use std::sync::Arc;
 
 pub struct SystrayItem {
     item: Arc<TrayItem>,
+    icon_size: i32,
     icon_name: Option<String>,
     icon_pixmap: Option<IconPixmap>,
     icon_theme_path: Option<String>,
@@ -41,7 +42,7 @@ pub enum SystrayItemCmd {
 
 #[relm4::factory(pub)]
 impl FactoryComponent for SystrayItem {
-    type Init = Arc<TrayItem>;
+    type Init = (Arc<TrayItem>, i32);
     type Input = SystrayItemMsg;
     type Output = ();
     type CommandOutput = SystrayItemCmd;
@@ -54,14 +55,19 @@ impl FactoryComponent for SystrayItem {
             #[name(image)]
             gtk::Image {
                 set_icon_name: Some("missing-icon-name"),
-                set_pixel_size: 32,
+                set_pixel_size: self.icon_size,
             }
         },
     }
 
-    fn init_model(init: Self::Init, _index: &Self::Index, _sender: FactorySender<Self>) -> Self {
+    fn init_model(
+        (item, icon_size): Self::Init,
+        _index: &Self::Index,
+        _sender: FactorySender<Self>,
+    ) -> Self {
         Self {
-            item: init,
+            item,
+            icon_size,
             icon_name: None,
             icon_pixmap: None,
             icon_theme_path: None,

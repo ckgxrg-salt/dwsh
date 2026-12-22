@@ -20,6 +20,11 @@ impl SimpleComponent for Title {
 
     view! {
         gtk::Box {
+            add_css_class: "bubble",
+            set_spacing: 8,
+            #[watch]
+            set_visible: !model.title.is_empty() || model.icon.is_some(),
+
             gtk::Image {
                 set_pixel_size: 24,
                 #[watch]
@@ -29,12 +34,13 @@ impl SimpleComponent for Title {
             },
 
             gtk::Label {
-                set_halign: gtk::Align::Center,
-                set_valign: gtk::Align::Center,
-                set_hexpand: true,
-
+                set_single_line_mode: true,
+                set_max_width_chars: 40,
+                set_ellipsize: gtk::pango::EllipsizeMode::End,
                 #[watch]
                 set_label: &model.title,
+                #[watch]
+                set_tooltip_text: Some(&model.title),
             },
         }
     }

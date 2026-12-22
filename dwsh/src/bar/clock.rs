@@ -19,15 +19,9 @@ impl SimpleComponent for Clock {
 
     view! {
         gtk::Box {
-            add_css_class: "panel",
-            add_css_class: "calendar",
+            add_css_class: "bubble",
 
             gtk::Label {
-                add_css_class: "clock",
-                set_halign: gtk::Align::Center,
-                set_valign: gtk::Align::Center,
-                set_hexpand: true,
-
                 #[watch]
                 set_label: &model.time.format("%H:%M").to_string(),
             },

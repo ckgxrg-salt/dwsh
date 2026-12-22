@@ -8,6 +8,8 @@ use wayle_systray::core::item::TrayItem;
 
 use crate::{common::tray_item::SystrayItem, services::wayle::tray_service};
 
+const BAR_TRAY_ICON_SIZE: i32 = 24;
+
 pub struct Systray {
     items: FactoryVecDeque<SystrayItem>,
 }
@@ -21,6 +23,10 @@ impl AsyncComponent for Systray {
 
     view! {
         gtk::FlowBox {
+            add_css_class: "bubble",
+            #[watch]
+            set_visible: !model.items.is_empty(),
+
             // Fill one item per column so the tray grows horizontally without wrapping.
             set_orientation: gtk::Orientation::Vertical,
             set_max_children_per_line: 1,
@@ -62,7 +68,7 @@ impl AsyncComponent for Systray {
         let mut items = self.items.guard();
         items.clear();
         for item in value.into_iter().filter(|item| seen.insert(item.id.get())) {
-            items.push_back(item);
+            items.push_back((item, BAR_TRAY_ICON_SIZE));
         }
     }
 }

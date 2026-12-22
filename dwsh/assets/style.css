@@ -2,14 +2,44 @@ window {
   background: transparent;
 }
 
-.panel {
+.panel,
+.bubble {
   background-color: alpha(@window_bg_color, 0.75);
+}
+
+.panel image,
+.bubble,
+.bubble image {
+  color: @window_fg_color;
+}
+
+.panel {
   border-radius: 12px;
   padding: 10px;
 }
 
-.panel image {
-  color: @window_fg_color;
+.bar {
+  padding: 0 10px;
+}
+
+.bubble {
+  margin-top: 5px;
+  padding: 0 14px;
+  border-radius: 999px;
+}
+
+flowbox.bubble {
+  padding: 0 6px;
+}
+
+.bar flowboxchild > button {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-radius: 50%;
+}
+.bar flowboxchild > button:not(:hover):not(:active) {
+  background-color: transparent;
 }
 
 .calendar .clock {
@@ -104,7 +134,8 @@ progressbar progress {
   background-color: alpha(@popover_fg_color, 0.75);
 }
 
-.tray flowboxchild {
+.tray flowboxchild,
+.bar flowboxchild {
   padding: 0;
 }
 .tray flowboxchild > button {

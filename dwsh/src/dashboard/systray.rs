@@ -10,6 +10,8 @@ use wayle_systray::core::item::TrayItem;
 
 use crate::{common::tray_item::SystrayItem, services::wayle::tray_service};
 
+const DASHBOARD_TRAY_ICON_SIZE: i32 = 48;
+
 pub struct Systray {
     items: FactoryVecDeque<SystrayItem>,
 }
@@ -77,7 +79,7 @@ impl AsyncComponent for Systray {
                 let mut items = self.items.guard();
                 items.clear();
                 for item in value.into_iter().filter(|item| seen.insert(item.id.get())) {
-                    items.push_back(item);
+                    items.push_back((item, DASHBOARD_TRAY_ICON_SIZE));
                 }
             }
         }

@@ -1,4 +1,4 @@
-//! Main dashboard interface
+//! Top bar for the active workspace.
 
 use gtk4::prelude::*;
 use gtk4_layer_shell::{Edge, Layer, LayerShell};
@@ -51,13 +51,16 @@ impl SimpleComponent for Bar {
             #[watch]
             set_visible: model.visible,
 
-            gtk::Box {
-                set_height_request: 100,
+            gtk::CenterBox {
+                set_height_request: 45,
                 add_css_class: "bar",
 
-                append = model.title.widget(),
-                append = model.clock.widget(),
-                append = model.systray.widget(),
+                #[wrap(Some)]
+                set_start_widget = model.title.widget(),
+                #[wrap(Some)]
+                set_center_widget = model.clock.widget(),
+                #[wrap(Some)]
+                set_end_widget = model.systray.widget(),
             }
         }
     }
