@@ -9,21 +9,27 @@ use crate::services::clock::TIME;
 
 pub struct Clock {
     time: DateTime<Local>,
+    full: bool,
 }
 
+#[derive(Debug)]
+pub struct SwitchState;
+
 #[relm4::component(pub)]
-impl SimpleComponent for Clock {
+impl Component for Clock {
     type Init = ();
-    type Input = DateTime<Local>;
+    type Input = SwitchState;
     type Output = ();
+    type CommandOutput = DateTime<Local>;
 
     view! {
-        gtk::Box {
+        gtk::Button {
             add_css_class: "bubble",
+            connect_clicked => SwitchState,
 
             gtk::Label {
                 #[watch]
-                set_label: &model.time.format("%H:%M").to_string(),
+                set_label: &if model.full { model.time.format("%H:%M").to_string() } else { model.time.format("%m/%d %a %H:%M").to_string() }
             },
         }
     }
@@ -33,14 +39,31 @@ impl SimpleComponent for Clock {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        TIME.subscribe(sender.input_sender(), |time| *time);
+        TIME.subscribe(sender.command_sender(), |time| *time);
 
-        let model = Clock { time: *TIME.read() };
+        let model = Clock {
+            time: *TIME.read(),
+            full: false,
+        };
         let widgets = view_output!();
         ComponentParts { model, widgets }
     }
 
-    fn update(&mut self, now: Self::Input, _sender: ComponentSender<Self>) {
-        self.time = now;
+    fn update(
+        &mut self,
+        _message: Self::Input,
+        _sender: ComponentSender<Self>,
+        _root: &Self::Root,
+    ) {
+        self.full = !self.full;
+    }
+
+    fn update_cmd(
+        &mut self,
+        message: Self::CommandOutput,
+        _sender: ComponentSender<Self>,
+        _root: &Self::Root,
+    ) {
+        self.time = message;
     }
 }
