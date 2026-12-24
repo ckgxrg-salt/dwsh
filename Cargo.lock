@@ -400,6 +400,7 @@ dependencies = [
  "gtk4-layer-shell",
  "niri-ipc",
  "relm4",
+ "serde",
  "serde_json",
  "tokio",
  "tokio-util",

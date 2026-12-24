@@ -32,7 +32,7 @@ fn main() {
     let cli = Cli::parse();
 
     if let Some(command) = cli.command {
-        let _ = send_command(command).map_err(|err| eprintln!("Failed to send command: {err}"));
+        send_command(&command);
     } else {
         shell();
     }

@@ -9,7 +9,7 @@ use tokio::{
     net::{UnixListener, UnixStream},
 };
 
-use crate::bar::BarMode;
+use crate::{bar::BarMode, common::ipc::IPCCommand};
 
 pub(crate) static BAR_MODE: SharedState<BarMode> = SharedState::new();
 
@@ -62,10 +62,6 @@ impl IPCSocket {
     }
 }
 
-enum IPCCommand {
-    Exit,
-}
-
 pub(super) fn start_service() {
     relm4::spawn(async {
         let _ = ipc_service()
@@ -81,26 +77,21 @@ async fn ipc_service() -> io::Result<()> {
         let mut command = String::new();
         let _ = stream.read_to_string(&mut command).await;
 
-        match command.as_str() {
-            "exit" => {
-                drop(socket);
+        if let Ok(command) = serde_json::from_str(&command) {
+            match command {
+                IPCCommand::Exit => {
+                    drop(socket);
 
-                glib::idle_add_once(|| {
-                    relm4::main_application().quit();
-                });
+                    glib::idle_add_once(|| {
+                        relm4::main_application().quit();
+                    });
 
-                return Ok(());
+                    return Ok(());
+                }
+                IPCCommand::Bar { mode } => {
+                    *BAR_MODE.write() = mode;
+                }
             }
-            "bar auto" => {
-                *BAR_MODE.write() = BarMode::Auto;
-            }
-            "bar show" => {
-                *BAR_MODE.write() = BarMode::Show;
-            }
-            "bar hide" => {
-                *BAR_MODE.write() = BarMode::Hide;
-            }
-            _ => {}
         }
     }
 

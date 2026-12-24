@@ -7,6 +7,7 @@ use gtk4::prelude::*;
 use gtk4_layer_shell::{Edge, Layer, LayerShell};
 use niri_ipc::state::WorkspacesState;
 use relm4::prelude::*;
+use serde::{Deserialize, Serialize};
 
 use crate::services::{ipc::BAR_MODE, niri::WORKSPACES};
 
@@ -18,7 +19,7 @@ use clock::Clock;
 use systray::Systray;
 use title::Title;
 
-#[derive(Clone, Debug, ValueEnum, Default)]
+#[derive(Clone, Debug, ValueEnum, Default, Serialize, Deserialize)]
 pub enum BarMode {
     #[default]
     Auto,
