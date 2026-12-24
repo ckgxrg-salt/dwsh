@@ -83,12 +83,17 @@ button:active image {
 @keyframes slide-highlight {
   0% {
     background-position:
-      -200px 0,
+      -100% 0,
       0 0;
   }
   33% {
     background-position:
-      200px 0,
+      200% 0,
+      0 0;
+  }
+  100% {
+    background-position:
+      200% 0,
       0 0;
   }
 }
@@ -112,12 +117,14 @@ progressbar progress {
   background-color: @green_3;
 }
 .battery-bar.charging progress {
-  background-color: @green_3;
-  background-image: linear-gradient(to left, @green_1, @green_3);
-  animation: slide-highlight 3s linear infinite;
+  background:
+    linear-gradient(to right, alpha(@green_1, 0), @green_1, alpha(@green_1, 0)),
+    @green_3;
   background-size:
-    200px 100%,
+    50% 100%,
     100% 100%;
+  background-repeat: no-repeat;
+  animation: slide-highlight 3s linear infinite;
 }
 .battery-bar.low progress {
   background-color: @orange_1;
