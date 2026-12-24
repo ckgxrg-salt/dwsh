@@ -1,9 +1,15 @@
+use clap::Parser;
 use gtk4::prelude::*;
 use relm4::prelude::*;
 
-use dwsh::{bar::Bar, dashboard::Dashboard, services};
+use dwsh::{
+    bar::Bar,
+    cli::{Cli, send_command},
+    dashboard::Dashboard,
+    services,
+};
 
-fn main() {
+fn shell() {
     let app = RelmApp::new("io.ckgxrg.dwsh");
 
     // You couldn't find
@@ -20,4 +26,14 @@ fn main() {
         bar.launch(()).detach_runtime();
     });
     app.run::<Dashboard>(());
+}
+
+fn main() {
+    let cli = Cli::parse();
+
+    if let Some(command) = cli.command {
+        let _ = send_command(command).map_err(|err| eprintln!("Failed to send command: {err}"));
+    } else {
+        shell();
+    }
 }
