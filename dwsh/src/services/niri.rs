@@ -13,7 +13,15 @@ use tokio::{
 pub static WORKSPACES: SharedState<WorkspacesState> = SharedState::new();
 pub static WINDOWS: SharedState<WindowsState> = SharedState::new();
 
-pub async fn start_niri_service() -> io::Result<()> {
+pub(super) fn start_service() {
+    relm4::spawn(async {
+        let _ = niri_service()
+            .await
+            .map_err(|err| eprintln!("niri service failed: {err}"));
+    });
+}
+
+async fn niri_service() -> io::Result<()> {
     let path =
         env::var_os(SOCKET_PATH_ENV).ok_or_else(|| io::Error::other("NIRI_SOCKET is not set"))?;
 
