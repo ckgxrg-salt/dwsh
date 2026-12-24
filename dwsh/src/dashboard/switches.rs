@@ -5,7 +5,7 @@ use relm4::prelude::*;
 
 use tokio::process::Command;
 
-pub struct Switches {
+pub(super) struct Switches {
     inhibit: bool,
     inhibit_cookie: u32,
     mpd: bool,
@@ -13,13 +13,13 @@ pub struct Switches {
 }
 
 #[derive(Debug)]
-pub enum SwitchesMsg {
+pub(super) enum SwitchesMsg {
     Inhibit,
     Mpd,
     Cava,
 }
 
-#[relm4::component(async, pub)]
+#[relm4::component(async, pub(super))]
 impl SimpleAsyncComponent for Switches {
     type Init = ();
     type Input = SwitchesMsg;

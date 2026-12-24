@@ -10,14 +10,14 @@ use wayle_core::watch_all;
 
 use crate::services::wayle::sysinfo_service;
 
-pub struct Stats {
+pub(super) struct Stats {
     #[cfg(feature = "battery")]
     battery: AsyncController<battery::BatteryBar>,
     cpu: f64,
     mem: f64,
 }
 
-#[relm4::component(async, pub)]
+#[relm4::component(async, pub(super))]
 impl AsyncComponent for Stats {
     type Init = ();
     type Input = ();

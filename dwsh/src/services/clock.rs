@@ -2,7 +2,7 @@ use chrono::{DateTime, Local};
 use relm4::SharedState;
 use std::time::Duration;
 
-pub static TIME: SharedState<DateTime<Local>> = SharedState::new();
+pub(crate) static TIME: SharedState<DateTime<Local>> = SharedState::new();
 
 pub(super) fn start_service() {
     *TIME.write() = Local::now();

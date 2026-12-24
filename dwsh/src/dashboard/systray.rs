@@ -12,16 +12,16 @@ use crate::{common::tray_item::SystrayItem, services::wayle::tray_service};
 
 const DASHBOARD_TRAY_ICON_SIZE: i32 = 48;
 
-pub struct Systray {
+pub(super) struct Systray {
     items: FactoryVecDeque<SystrayItem>,
 }
 
 #[derive(Debug)]
-pub enum TrayCmd {
+pub(super) enum TrayCmd {
     UpdateItems(Vec<Arc<TrayItem>>),
 }
 
-#[relm4::component(async, pub)]
+#[relm4::component(async, pub(super))]
 impl AsyncComponent for Systray {
     type Init = ();
     type Input = ();

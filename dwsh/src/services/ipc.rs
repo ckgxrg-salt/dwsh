@@ -11,7 +11,7 @@ use tokio::{
 
 use crate::bar::BarMode;
 
-pub static BAR_MODE: SharedState<BarMode> = SharedState::new();
+pub(crate) static BAR_MODE: SharedState<BarMode> = SharedState::new();
 
 struct IPCSocket {
     listener: UnixListener,

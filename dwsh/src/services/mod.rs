@@ -1,7 +1,7 @@
-pub mod clock;
-pub mod ipc;
-pub mod niri;
-pub mod wayle;
+pub(crate) mod clock;
+pub(crate) mod ipc;
+pub(crate) mod niri;
+pub(crate) mod wayle;
 
 pub fn init_services() {
     clock::start_service();

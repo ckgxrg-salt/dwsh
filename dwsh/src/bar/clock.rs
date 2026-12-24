@@ -7,15 +7,15 @@ use chrono::{DateTime, Local};
 
 use crate::services::clock::TIME;
 
-pub struct Clock {
+pub(super) struct Clock {
     time: DateTime<Local>,
     full: bool,
 }
 
 #[derive(Debug)]
-pub struct SwitchState;
+pub(super) struct SwitchState;
 
-#[relm4::component(pub)]
+#[relm4::component(pub(super))]
 impl Component for Clock {
     type Init = ();
     type Input = SwitchState;

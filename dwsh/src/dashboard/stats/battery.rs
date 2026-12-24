@@ -23,7 +23,7 @@ pub(super) struct BatteryBar {
     icon: String,
 }
 
-#[relm4::component(async, pub)]
+#[relm4::component(async, pub(super))]
 impl AsyncComponent for BatteryBar {
     type Init = ();
     type Input = ();

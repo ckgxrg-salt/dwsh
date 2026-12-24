@@ -10,8 +10,8 @@ use tokio::{
     net::UnixStream,
 };
 
-pub static WORKSPACES: SharedState<WorkspacesState> = SharedState::new();
-pub static WINDOWS: SharedState<WindowsState> = SharedState::new();
+pub(crate) static WORKSPACES: SharedState<WorkspacesState> = SharedState::new();
+pub(crate) static WINDOWS: SharedState<WindowsState> = SharedState::new();
 
 pub(super) fn start_service() {
     relm4::spawn(async {

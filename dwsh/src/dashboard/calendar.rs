@@ -7,11 +7,11 @@ use chrono::{DateTime, Local};
 
 use crate::services::clock::TIME;
 
-pub struct Calendar {
+pub(super) struct Calendar {
     time: DateTime<Local>,
 }
 
-#[relm4::component(pub)]
+#[relm4::component(pub(super))]
 impl SimpleComponent for Calendar {
     type Init = ();
     type Input = DateTime<Local>;

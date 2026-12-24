@@ -8,14 +8,14 @@ use tokio::process::Command;
 // TODO: Write a config manager
 const QUOTE_MAX_WIDTH_CHARS: i32 = 100;
 
-pub struct Quote {
+pub(super) struct Quote {
     text: String,
 }
 
 #[derive(Debug)]
-pub struct RefreshQuote;
+pub(super) struct RefreshQuote;
 
-#[relm4::component(async, pub)]
+#[relm4::component(async, pub(super))]
 impl SimpleAsyncComponent for Quote {
     type Init = ();
     type Input = RefreshQuote;

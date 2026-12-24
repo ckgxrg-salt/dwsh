@@ -1,1 +1,1 @@
-pub mod tray_item;
+pub(crate) mod tray_item;

@@ -7,7 +7,7 @@ use gtk4::ApplicationInhibitFlags;
 use gtk4::prelude::*;
 use relm4::prelude::*;
 
-pub struct StatusPanel {
+struct StatusPanel {
     battery_manager: battery::Manager,
     battery: battery::Battery,
     clock: DateTime<Local>,
@@ -20,7 +20,7 @@ pub struct StatusPanel {
 }
 
 #[derive(Debug)]
-pub enum StatusMsg {
+enum StatusMsg {
     UpdateBattery,
     UpdateClock,
     SetVolume(f64),
@@ -30,7 +30,7 @@ pub enum StatusMsg {
     SetOSK(bool),
 }
 
-#[relm4::component(pub)]
+#[relm4::component]
 impl SimpleComponent for StatusPanel {
     type Init = (battery::Manager, battery::Battery);
     type Input = StatusMsg;

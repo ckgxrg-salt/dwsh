@@ -22,7 +22,7 @@ enum TrayMenu {
     Open(gtk::PopoverMenu),
 }
 
-pub struct SystrayItem {
+pub(crate) struct SystrayItem {
     item: Arc<TrayItem>,
     icon_size: i32,
     icon_name: Option<String>,
@@ -34,21 +34,21 @@ pub struct SystrayItem {
 }
 
 #[derive(Debug)]
-pub enum SystrayItemMsg {
+pub(crate) enum SystrayItemMsg {
     LeftClick,
     RightClick,
     MenuClosed,
 }
 
 #[derive(Debug)]
-pub enum SystrayItemCmd {
+pub(crate) enum SystrayItemCmd {
     MenuRefreshFinished,
     Icon(Option<String>),
     IconPixmap(Vec<IconPixmap>),
     IconThemePath(Option<String>),
 }
 
-#[relm4::factory(pub)]
+#[relm4::factory(pub(crate))]
 impl FactoryComponent for SystrayItem {
     type Init = (Arc<TrayItem>, i32);
     type Input = SystrayItemMsg;

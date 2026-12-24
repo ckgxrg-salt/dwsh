@@ -6,13 +6,13 @@ use relm4::prelude::*;
 
 use crate::{services::niri::WINDOWS, utils::app_icon};
 
-pub struct Title {
+pub(super) struct Title {
     title: String,
     app_id: Option<String>,
     icon: Option<gio::Icon>,
 }
 
-#[relm4::component(pub)]
+#[relm4::component(pub(super))]
 impl SimpleComponent for Title {
     type Init = ();
     type Input = (String, Option<String>);

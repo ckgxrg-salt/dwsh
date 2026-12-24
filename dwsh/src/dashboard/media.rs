@@ -14,7 +14,7 @@ use crate::{services::wayle::media_service, utils::app_icon};
 static PAUSE_ICON_NAME: &str = "media-playback-pause-symbolic";
 static PLAY_ICON_NAME: &str = "media-playback-start-symbolic";
 
-pub struct Media {
+pub(super) struct Media {
     players: Vec<Arc<Player>>,
     active_player: Option<Arc<Player>>,
     cancellation_token: Option<CancellationToken>,
@@ -36,7 +36,7 @@ pub struct Media {
 }
 
 #[derive(Debug)]
-pub enum MediaMsg {
+pub(super) enum MediaMsg {
     NextPlayer,
     PrevPlayer,
 
@@ -47,7 +47,7 @@ pub enum MediaMsg {
 }
 
 #[derive(Debug)]
-pub enum MediaCmd {
+pub(super) enum MediaCmd {
     PlayerList(Vec<Arc<Player>>),
 
     TrackInfo(Option<String>, String, String, Option<Duration>),
@@ -55,7 +55,7 @@ pub enum MediaCmd {
     Position(Duration),
 }
 
-#[relm4::component(async, pub)]
+#[relm4::component(async, pub(super))]
 impl AsyncComponent for Media {
     type Init = ();
     type Input = MediaMsg;
