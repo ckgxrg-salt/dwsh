@@ -3,10 +3,15 @@
 use std::{io, ops::Deref, os::unix::fs::FileTypeExt, path::PathBuf};
 
 use gtk4::{gio::prelude::ApplicationExt, glib};
+use relm4::SharedState;
 use tokio::{
     io::AsyncReadExt,
     net::{UnixListener, UnixStream},
 };
+
+use crate::bar::BarMode;
+
+pub static BAR_MODE: SharedState<BarMode> = SharedState::new();
 
 struct IPCSocket {
     listener: UnixListener,
@@ -76,14 +81,26 @@ async fn ipc_service() -> io::Result<()> {
         let mut command = String::new();
         let _ = stream.read_to_string(&mut command).await;
 
-        if command == "exit" {
-            drop(socket);
+        match command.as_str() {
+            "exit" => {
+                drop(socket);
 
-            glib::idle_add_once(|| {
-                relm4::main_application().quit();
-            });
+                glib::idle_add_once(|| {
+                    relm4::main_application().quit();
+                });
 
-            return Ok(());
+                return Ok(());
+            }
+            "bar auto" => {
+                *BAR_MODE.write() = BarMode::Auto;
+            }
+            "bar show" => {
+                *BAR_MODE.write() = BarMode::Show;
+            }
+            "bar hide" => {
+                *BAR_MODE.write() = BarMode::Hide;
+            }
+            _ => {}
         }
     }
 

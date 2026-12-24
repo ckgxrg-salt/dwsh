@@ -1,11 +1,14 @@
 //! Top bar for the active workspace.
 
+use std::fmt::Display;
+
+use clap::ValueEnum;
 use gtk4::prelude::*;
 use gtk4_layer_shell::{Edge, Layer, LayerShell};
 use niri_ipc::state::WorkspacesState;
 use relm4::prelude::*;
 
-use crate::services::niri::WORKSPACES;
+use crate::services::{ipc::BAR_MODE, niri::WORKSPACES};
 
 mod clock;
 mod systray;
@@ -15,8 +18,24 @@ use clock::Clock;
 use systray::Systray;
 use title::Title;
 
+#[derive(Clone, Debug, ValueEnum, Default)]
+pub enum BarMode {
+    #[default]
+    Auto,
+    Show,
+    Hide,
+}
+
+impl Display for BarMode {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        // No BarMode variants are skipped
+        self.to_possible_value().unwrap().get_name().fmt(f)
+    }
+}
+
 pub struct Bar {
     visible: bool,
+    mode: BarMode,
 
     title: Controller<Title>,
     clock: Controller<Clock>,
@@ -26,6 +45,7 @@ pub struct Bar {
 #[derive(Debug)]
 pub enum BarMsg {
     SetVisible(bool),
+    SetMode(BarMode),
 }
 
 #[relm4::component(pub)]
@@ -49,7 +69,7 @@ impl SimpleComponent for Bar {
             set_anchor: (Edge::Right, true),
 
             #[watch]
-            set_visible: model.visible,
+            set_visible: should_show(&model.mode, model.visible),
 
             gtk::CenterBox {
                 set_height_request: 45,
@@ -70,14 +90,16 @@ impl SimpleComponent for Bar {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        Self::watch_workspace_switch(sender);
+        Self::watch_workspace_switch(&sender);
+        Self::watch_bar_mode(&sender);
 
         let title = Title::builder().launch(()).detach();
         let clock = Clock::builder().launch(()).detach();
         let systray = Systray::builder().launch(()).detach();
 
         let model = Self {
-            visible: Self::should_show(&WORKSPACES.read()),
+            visible: non_empty_workspace(&WORKSPACES.read()),
+            mode: BarMode::default(),
             title,
             clock,
             systray,
@@ -89,21 +111,34 @@ impl SimpleComponent for Bar {
     fn update(&mut self, message: Self::Input, _sender: ComponentSender<Self>) {
         match message {
             BarMsg::SetVisible(visible) => self.visible = visible,
+            BarMsg::SetMode(mode) => self.mode = mode,
         }
     }
 }
 
+fn non_empty_workspace(state: &WorkspacesState) -> bool {
+    state
+        .workspaces
+        .values()
+        .any(|ws| ws.is_focused && ws.active_window_id.is_some())
+}
+
+fn should_show(mode: &BarMode, visible: bool) -> bool {
+    match mode {
+        BarMode::Auto => visible,
+        BarMode::Show => true,
+        BarMode::Hide => false,
+    }
+}
+
 impl Bar {
-    fn should_show(state: &WorkspacesState) -> bool {
-        state
-            .workspaces
-            .values()
-            .any(|ws| ws.is_focused && ws.active_window_id.is_some())
+    fn watch_workspace_switch(sender: &ComponentSender<Self>) {
+        WORKSPACES.subscribe(sender.input_sender(), |state| {
+            BarMsg::SetVisible(non_empty_workspace(state))
+        });
     }
 
-    fn watch_workspace_switch(sender: ComponentSender<Self>) {
-        WORKSPACES.subscribe(sender.input_sender(), |state| {
-            BarMsg::SetVisible(Self::should_show(state))
-        });
+    fn watch_bar_mode(sender: &ComponentSender<Self>) {
+        BAR_MODE.subscribe(sender.input_sender(), |mode| BarMsg::SetMode(mode.clone()));
     }
 }

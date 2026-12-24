@@ -6,9 +6,15 @@ use std::{
 use clap::{Parser, Subcommand};
 use gtk4::glib;
 
+use crate::bar::BarMode;
+
 #[derive(Subcommand)]
 pub enum Command {
     Exit,
+    Bar {
+        #[arg(value_enum)]
+        mode: BarMode,
+    },
 }
 
 #[derive(Parser)]
@@ -23,6 +29,7 @@ pub fn send_command(command: Command) -> io::Result<()> {
 
     match command {
         Command::Exit => stream.write_all(b"exit")?,
+        Command::Bar { mode } => write!(stream, "bar {mode}")?,
     }
 
     Ok(())
