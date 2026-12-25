@@ -1,12 +1,9 @@
 //! Optional UPower battery indicator.
 
-use futures::stream::StreamExt;
 use gtk4::prelude::*;
 use relm4::prelude::*;
-use wayle_battery::types::{DeviceState, WarningLevel};
-use wayle_core::watch_all;
 
-use crate::services::wayle::battery_service;
+use crate::services::battery::{ICON_NAME, PERCENTAGE, STATE, State, WARNING_LEVEL, WarningLevel};
 
 #[derive(Debug, PartialEq, Eq)]
 enum BatteryState {
@@ -17,17 +14,23 @@ enum BatteryState {
 }
 
 #[derive(Debug)]
+pub(super) enum BatteryBarMsg {
+    SetPercentage(f64),
+    SetIcon(String),
+    RefreshState,
+}
+
+#[derive(Debug)]
 pub(super) struct BatteryBar {
     fraction: f64,
     state: BatteryState,
     icon: String,
 }
 
-#[relm4::component(async, pub(super))]
-impl AsyncComponent for BatteryBar {
+#[relm4::component(pub(super))]
+impl SimpleComponent for BatteryBar {
     type Init = ();
-    type Input = ();
-    type CommandOutput = Self;
+    type Input = BatteryBarMsg;
     type Output = ();
 
     view! {
@@ -60,50 +63,45 @@ impl AsyncComponent for BatteryBar {
         }
     }
 
-    async fn init(
+    fn init(
         _init: Self::Init,
         root: Self::Root,
-        sender: AsyncComponentSender<Self>,
-    ) -> AsyncComponentParts<Self> {
-        let service = battery_service().await;
-        let mut stream = watch_all!(service.device, percentage, state, warning_level, icon_name);
-        sender.command(|out, shutdown| {
-            shutdown
-                .register(async move {
-                    while let Some(value) = stream.next().await {
-                        let state = match (value.state.get(), value.warning_level.get()) {
-                            (DeviceState::Charging | DeviceState::FullyCharged, _) => {
-                                BatteryState::Charging
-                            }
-                            (_, WarningLevel::Low) => BatteryState::Low,
-                            (_, WarningLevel::Critical) => BatteryState::Critical,
-                            _ => BatteryState::Normal,
-                        };
-                        let _ = out.send(Self {
-                            fraction: value.percentage.get() / 100.0,
-                            state,
-                            icon: value.icon_name.get(),
-                        });
-                    }
-                })
-                .drop_on_shutdown()
-        });
+        sender: ComponentSender<Self>,
+    ) -> ComponentParts<Self> {
+        Self::watch_battery(&sender);
 
         let model = Self {
-            fraction: 0.0,
-            state: BatteryState::Normal,
-            icon: "battery-symbolic".into(),
+            fraction: *PERCENTAGE.read() / 100.0,
+            state: refresh_state(),
+            icon: (*ICON_NAME.read()).to_string(),
         };
         let widgets = view_output!();
-        AsyncComponentParts { model, widgets }
+        ComponentParts { model, widgets }
     }
 
-    async fn update_cmd(
-        &mut self,
-        message: Self::CommandOutput,
-        _sender: AsyncComponentSender<Self>,
-        _root: &Self::Root,
-    ) {
-        *self = message;
+    fn update(&mut self, message: Self::Input, _sender: ComponentSender<Self>) {
+        match message {
+            BatteryBarMsg::SetPercentage(percentage) => self.fraction = percentage / 100.0,
+            BatteryBarMsg::SetIcon(icon) => self.icon = icon,
+            BatteryBarMsg::RefreshState => self.state = refresh_state(),
+        }
+    }
+}
+
+impl BatteryBar {
+    fn watch_battery(sender: &ComponentSender<Self>) {
+        PERCENTAGE.subscribe(sender.input_sender(), |v| BatteryBarMsg::SetPercentage(*v));
+        ICON_NAME.subscribe(sender.input_sender(), |v| BatteryBarMsg::SetIcon(v.clone()));
+        STATE.subscribe(sender.input_sender(), |_| BatteryBarMsg::RefreshState);
+        WARNING_LEVEL.subscribe(sender.input_sender(), |_| BatteryBarMsg::RefreshState);
+    }
+}
+
+fn refresh_state() -> BatteryState {
+    match (*STATE.read(), *WARNING_LEVEL.read()) {
+        (State::Charging | State::FullyCharged, _) => BatteryState::Charging,
+        (_, WarningLevel::Low) => BatteryState::Low,
+        (_, WarningLevel::Critical) => BatteryState::Critical,
+        _ => BatteryState::Normal,
     }
 }

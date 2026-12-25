@@ -12,7 +12,7 @@ use crate::services::wayle::sysinfo_service;
 
 pub(super) struct Stats {
     #[cfg(feature = "battery")]
-    battery: AsyncController<battery::BatteryBar>,
+    battery: Controller<battery::BatteryBar>,
     cpu: f64,
     mem: f64,
 }

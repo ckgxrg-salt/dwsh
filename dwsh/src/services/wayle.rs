@@ -1,21 +1,9 @@
 use std::sync::{Arc, OnceLock};
 use tokio::sync::OnceCell;
 
-#[cfg(feature = "battery")]
-use wayle_battery::BatteryService;
 use wayle_media::MediaService;
 use wayle_sysinfo::SysinfoService;
 use wayle_systray::SystemTrayService;
-
-#[cfg(feature = "battery")]
-static BATTERY_SERVICE: OnceCell<Arc<BatteryService>> = OnceCell::const_new();
-#[cfg(feature = "battery")]
-pub(crate) async fn battery_service() -> Arc<BatteryService> {
-    BATTERY_SERVICE
-        .get_or_init(|| async { Arc::new(BatteryService::new().await.unwrap()) })
-        .await
-        .clone()
-}
 
 static SYSINFO_SERVICE: OnceLock<Arc<SysinfoService>> = OnceLock::new();
 pub(crate) fn sysinfo_service() -> Arc<SysinfoService> {
