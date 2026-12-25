@@ -45,7 +45,7 @@ async fn niri_service() -> io::Result<()> {
     let response = serde_json::from_str::<Reply>(&reply)?.map_err(io::Error::other)?;
 
     if !matches!(response, Response::Handled) {
-        return Err(io::Error::other("Unexpected response from niri"));
+        return Err(io::Error::other("unexpected response from niri"));
     }
 
     while let Some(line) = lines.next_line().await? {

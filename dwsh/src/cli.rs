@@ -8,7 +8,7 @@ use std::{
 use clap::Parser;
 use gtk4::glib;
 
-use crate::common::ipc::IPCCommand;
+use crate::common::ipc::{IPCCommand, IPCReply};
 
 #[derive(Parser)]
 #[command(version, about, long_about = None)]
@@ -18,30 +18,42 @@ pub struct Cli {
 }
 
 pub fn send_command(command: &IPCCommand) {
-    let Ok(json) = serde_json::to_vec(command) else {
-        eprintln!("Invalid command supplied");
-        return;
-    };
+    let json = serde_json::to_vec(command).expect("IPCResponse must be serialisable");
 
     let Ok(mut stream) = UnixStream::connect(glib::user_runtime_dir().join("dwsh.sock")) else {
-        eprintln!("Failed to connect to dwsh socket");
+        eprintln!("failed to connect to dwsh socket");
         return;
     };
 
     if stream.write_all(&json).is_err() || stream.shutdown(Shutdown::Write).is_err() {
-        eprintln!("Failed to write message");
+        eprintln!("failed to write message");
         return;
     };
 
-    // Not a zero duration
     stream
         .set_read_timeout(Some(Duration::from_secs(1)))
-        .unwrap();
+        .expect("must not be a zero Duration");
 
-    let mut reply = String::new();
-    match stream.read_to_string(&mut reply) {
-        Ok(_) => println!("{reply}"),
-        Err(e) if e.kind() == io::ErrorKind::WouldBlock => eprintln!("Timed out waiting for reply"),
-        Err(e) => eprintln!("Error: {e}"),
+    let mut json = String::new();
+    match stream.read_to_string(&mut json) {
+        Ok(_) => {}
+        Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
+            eprintln!("timed out waiting for reply");
+            return;
+        }
+        Err(e) => {
+            eprintln!("error: {e}");
+            return;
+        }
+    }
+
+    let Ok(reply) = serde_json::from_str(&json) else {
+        eprintln!("invalid reply received");
+        return;
+    };
+
+    match reply {
+        IPCReply::Ok => println!("Ok"),
+        IPCReply::Status { todo } => println!("{todo}"),
     }
 }

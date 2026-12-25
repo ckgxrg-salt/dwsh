@@ -14,3 +14,9 @@ pub enum IPCCommand {
     Status,
     Exit,
 }
+
+#[derive(Serialize, Deserialize)]
+pub enum IPCReply {
+    Ok,
+    Status { todo: String },
+}

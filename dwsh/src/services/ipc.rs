@@ -9,7 +9,10 @@ use tokio::{
     net::{UnixListener, UnixStream},
 };
 
-use crate::{bar::BarMode, common::ipc::IPCCommand};
+use crate::{
+    bar::BarMode,
+    common::ipc::{IPCCommand, IPCReply},
+};
 
 pub(crate) static BAR_MODE: SharedState<BarMode> = SharedState::new();
 
@@ -87,9 +90,9 @@ async fn ipc_service() -> io::Result<()> {
         if let Ok(command) = serde_json::from_str(&command) {
             match command {
                 IPCCommand::Exit => {
-                    let _ = stream.write_all(b"OK").await;
-                    drop(socket);
+                    reply(&mut stream, IPCReply::Ok).await;
 
+                    drop(socket);
                     glib::idle_add_once(|| {
                         relm4::main_application().quit();
                     });
@@ -97,12 +100,17 @@ async fn ipc_service() -> io::Result<()> {
                     return Ok(());
                 }
                 IPCCommand::Bar { mode } => {
-                    let _ = stream.write_all(b"OK").await;
+                    reply(&mut stream, IPCReply::Ok).await;
                     *BAR_MODE.write() = mode;
                 }
                 IPCCommand::Status => {
-                    // TODO: what to return..?
-                    let _ = stream.write_all(b"TODO").await;
+                    reply(
+                        &mut stream,
+                        IPCReply::Status {
+                            todo: String::from("todo"),
+                        },
+                    )
+                    .await;
                 }
             }
         }
@@ -113,4 +121,9 @@ async fn ipc_service() -> io::Result<()> {
 
 fn socket_name() -> PathBuf {
     glib::user_runtime_dir().join("dwsh.sock")
+}
+
+async fn reply(stream: &mut UnixStream, reply: IPCReply) {
+    let json = serde_json::to_vec(&reply).expect("IPCReply must be serialisable");
+    let _ = stream.write_all(&json).await;
 }
