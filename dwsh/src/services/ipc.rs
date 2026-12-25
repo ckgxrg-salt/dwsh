@@ -1,11 +1,11 @@
 //! IPC data types
 
-use std::{io, ops::Deref, os::unix::fs::FileTypeExt, path::PathBuf};
+use std::{io, ops::Deref, os::unix::fs::FileTypeExt, path::PathBuf, time::Duration};
 
 use gtk4::{gio::prelude::ApplicationExt, glib};
 use relm4::SharedState;
 use tokio::{
-    io::AsyncReadExt,
+    io::{AsyncReadExt, AsyncWriteExt},
     net::{UnixListener, UnixStream},
 };
 
@@ -75,11 +75,19 @@ async fn ipc_service() -> io::Result<()> {
 
     while let Ok((mut stream, _)) = socket.accept().await {
         let mut command = String::new();
-        let _ = stream.read_to_string(&mut command).await;
+
+        let Ok(()) = tokio::time::timeout(Duration::from_secs(1), async {
+            let _ = stream.read_to_string(&mut command).await;
+        })
+        .await
+        else {
+            continue;
+        };
 
         if let Ok(command) = serde_json::from_str(&command) {
             match command {
                 IPCCommand::Exit => {
+                    let _ = stream.write_all(b"OK").await;
                     drop(socket);
 
                     glib::idle_add_once(|| {
@@ -89,7 +97,12 @@ async fn ipc_service() -> io::Result<()> {
                     return Ok(());
                 }
                 IPCCommand::Bar { mode } => {
+                    let _ = stream.write_all(b"OK").await;
                     *BAR_MODE.write() = mode;
+                }
+                IPCCommand::Status => {
+                    // TODO: what to return..?
+                    let _ = stream.write_all(b"TODO").await;
                 }
             }
         }

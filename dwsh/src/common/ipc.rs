@@ -11,5 +11,6 @@ pub enum IPCCommand {
         #[arg(value_enum)]
         mode: BarMode,
     },
+    Status,
     Exit,
 }
