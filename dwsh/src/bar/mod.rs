@@ -9,7 +9,10 @@ use niri_ipc::state::WorkspacesState;
 use relm4::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::services::{ipc::BAR_MODE, niri::WORKSPACES};
+use crate::{
+    ipc::IPCCommand,
+    services::{ipc::IPC_COMMAND, niri::WORKSPACES},
+};
 
 mod clock;
 mod systray;
@@ -94,7 +97,7 @@ impl SimpleComponent for Bar {
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
         Self::watch_workspace_switch(&sender);
-        Self::watch_bar_mode(&sender);
+        Self::watch_ipc(&sender);
 
         let title = Title::builder().launch(()).detach();
         let clock = Clock::builder().launch(()).detach();
@@ -141,7 +144,13 @@ impl Bar {
         });
     }
 
-    fn watch_bar_mode(sender: &ComponentSender<Self>) {
-        BAR_MODE.subscribe(sender.input_sender(), |mode| BarMsg::SetMode(mode.clone()));
+    fn watch_ipc(sender: &ComponentSender<Self>) {
+        IPC_COMMAND.subscribe_optional(sender.input_sender(), |command| {
+            if let IPCCommand::Bar { mode } = command {
+                Some(BarMsg::SetMode(mode.clone()))
+            } else {
+                None
+            }
+        });
     }
 }

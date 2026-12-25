@@ -2,19 +2,16 @@
 
 use std::{io, ops::Deref, os::unix::fs::FileTypeExt, path::PathBuf, time::Duration};
 
-use gtk4::{gio::prelude::ApplicationExt, glib};
+use gtk4::{glib, prelude::*};
 use relm4::SharedState;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{UnixListener, UnixStream},
 };
 
-use crate::{
-    bar::BarMode,
-    common::ipc::{IPCCommand, IPCReply},
-};
+use crate::ipc::{IPCCommand, IPCReply};
 
-pub(crate) static BAR_MODE: SharedState<BarMode> = SharedState::new();
+pub(crate) static IPC_COMMAND: SharedState<IPCCommand> = SharedState::new();
 
 struct IPCSocket {
     listener: UnixListener,
@@ -92,16 +89,11 @@ async fn ipc_service() -> io::Result<()> {
                 IPCCommand::Exit => {
                     reply(&mut stream, IPCReply::Ok).await;
 
-                    drop(socket);
                     glib::idle_add_once(|| {
                         relm4::main_application().quit();
                     });
 
                     return Ok(());
-                }
-                IPCCommand::Bar { mode } => {
-                    reply(&mut stream, IPCReply::Ok).await;
-                    *BAR_MODE.write() = mode;
                 }
                 IPCCommand::Status => {
                     reply(
@@ -111,6 +103,10 @@ async fn ipc_service() -> io::Result<()> {
                         },
                     )
                     .await;
+                }
+                _ => {
+                    reply(&mut stream, IPCReply::Ok).await;
+                    *IPC_COMMAND.write() = command;
                 }
             }
         }

@@ -8,7 +8,7 @@ use std::{
 use clap::Parser;
 use gtk4::glib;
 
-use crate::common::ipc::{IPCCommand, IPCReply};
+use crate::ipc::{IPCCommand, IPCReply};
 
 #[derive(Parser)]
 #[command(version, about, long_about = None)]
