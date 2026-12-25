@@ -12,10 +12,10 @@
 }:
 rustPlatform.buildRustPackage {
   pname = "dwsh";
-  version = "0.0.4";
+  version = "0.0.5";
 
   src = ./.;
-  cargoHash = "sha256-gUu3PnW2ICpXof6R6xB57eThO9OwcQH7O23t0cEoEbs=";
+  cargoHash = "sha256-0q+fH4UzkydnV4V+G8IP4HerZ2WpiobfEjdeL8WJt5o=";
 
   nativeBuildInputs = [
     pkg-config

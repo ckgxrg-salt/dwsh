@@ -105,8 +105,8 @@ async fn ipc_service() -> io::Result<()> {
                     .await;
                 }
                 _ => {
-                    reply(&mut stream, IPCReply::Ok).await;
                     *IPC_COMMAND.write() = command;
+                    reply(&mut stream, IPCReply::Ok).await;
                 }
             }
         }
