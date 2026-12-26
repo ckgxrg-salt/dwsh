@@ -10,7 +10,6 @@ version = "0.0.5"
 authors = ["ckgxrg <ckgxrg@ckgxrg.io>"]
 edition = "2024"
 license = "BSD 2 Clause"
-description = "A desktop shell for my laptop"
 repository = "https://codeberg.org/ckgxrg/dwsh"
 
 [workspace.dependencies]

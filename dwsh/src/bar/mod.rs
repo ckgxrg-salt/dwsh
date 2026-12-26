@@ -20,7 +20,7 @@ mod title;
 
 use clock::Clock;
 use systray::Systray;
-use title::Title;
+use title::CurrentWindow;
 
 #[derive(Clone, Debug, ValueEnum, Default, Serialize, Deserialize)]
 pub enum BarMode {
@@ -43,7 +43,7 @@ pub struct Bar {
     visible: bool,
     mode: BarMode,
 
-    title: Controller<Title>,
+    title: Controller<CurrentWindow>,
     clock: Controller<Clock>,
     systray: AsyncController<Systray>,
 }
@@ -99,7 +99,7 @@ impl SimpleComponent for Bar {
         Self::watch_workspace_switch(&sender);
         Self::watch_ipc(&sender);
 
-        let title = Title::builder().launch(()).detach();
+        let title = CurrentWindow::builder().launch(()).detach();
         let clock = Clock::builder().launch(()).detach();
         let systray = Systray::builder().launch(()).detach();
 

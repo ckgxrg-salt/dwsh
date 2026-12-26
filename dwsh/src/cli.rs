@@ -11,14 +11,19 @@ use gtk4::glib;
 use crate::ipc::{IPCCommand, IPCReply};
 
 #[derive(Parser)]
-#[command(version, about, long_about = None)]
+#[command(version, about)]
 pub struct Cli {
     #[command(subcommand)]
     pub command: Option<IPCCommand>,
 }
 
+/// Send a command to the running dwsh instance.
+///
+/// # Panics
+/// This should not panic because [`IPCCommand`] is by definition serialisable.
+/// If this panics, then something changed [`IPCCommand`] that allows it to fail.
 pub fn send_command(command: &IPCCommand) {
-    let json = serde_json::to_vec(command).expect("IPCResponse must be serialisable");
+    let json = serde_json::to_vec(command).expect("IPCCommand must be serialisable");
 
     let Ok(mut stream) = UnixStream::connect(glib::user_runtime_dir().join("dwsh.sock")) else {
         eprintln!("failed to connect to dwsh socket");
@@ -28,7 +33,7 @@ pub fn send_command(command: &IPCCommand) {
     if stream.write_all(&json).is_err() || stream.shutdown(Shutdown::Write).is_err() {
         eprintln!("failed to write message");
         return;
-    };
+    }
 
     stream
         .set_read_timeout(Some(Duration::from_secs(1)))

@@ -17,8 +17,8 @@ pub(super) struct Stats {
     mem: f64,
 }
 
-#[relm4::component(async, pub(super))]
-impl AsyncComponent for Stats {
+#[relm4::component(pub(super))]
+impl Component for Stats {
     type Init = ();
     type Input = ();
     type CommandOutput = (f64, f64);
@@ -84,11 +84,11 @@ impl AsyncComponent for Stats {
         }
     }
 
-    async fn init(
+    fn init(
         _init: Self::Init,
         root: Self::Root,
-        sender: AsyncComponentSender<Self>,
-    ) -> AsyncComponentParts<Self> {
+        sender: ComponentSender<Self>,
+    ) -> ComponentParts<Self> {
         watch_sysinfo(&sender);
 
         let model = Self {
@@ -103,20 +103,20 @@ impl AsyncComponent for Stats {
         let battery_row = None::<&gtk::Box>;
 
         let widgets = view_output!();
-        AsyncComponentParts { model, widgets }
+        ComponentParts { model, widgets }
     }
 
-    async fn update_cmd(
+    fn update_cmd(
         &mut self,
         message: Self::CommandOutput,
-        _sender: AsyncComponentSender<Self>,
+        _sender: ComponentSender<Self>,
         _root: &Self::Root,
     ) {
         (self.cpu, self.mem) = message;
     }
 }
 
-fn watch_sysinfo(sender: &AsyncComponentSender<Stats>) {
+fn watch_sysinfo(sender: &ComponentSender<Stats>) {
     let service = sysinfo_service();
     let mut stream = watch_all!(service, cpu, memory);
 
@@ -124,8 +124,8 @@ fn watch_sysinfo(sender: &AsyncComponentSender<Stats>) {
         shutdown
             .register(async move {
                 while let Some(value) = stream.next().await {
-                    let cpu_val = (value.cpu.get().usage_percent / 100.0) as f64;
-                    let mem_val = (value.memory.get().usage_percent / 100.0) as f64;
+                    let cpu_val = f64::from(value.cpu.get().usage_percent / 100.0);
+                    let mem_val = f64::from(value.memory.get().usage_percent / 100.0);
                     let _ = out.send((cpu_val, mem_val));
                 }
             })

@@ -61,8 +61,8 @@ impl SimpleAsyncComponent for Quote {
 
     async fn init(
         _init: Self::Init,
-        _root: Self::Root,
-        _sender: AsyncComponentSender<Self>,
+        root: Self::Root,
+        sender: AsyncComponentSender<Self>,
     ) -> AsyncComponentParts<Self> {
         let model = Self {
             text: get_fortune().await,
@@ -77,13 +77,13 @@ impl SimpleAsyncComponent for Quote {
 }
 
 async fn get_fortune() -> String {
-    Command::new("fortune")
-        .output()
-        .await
-        .map(|o| {
+    Command::new("fortune").output().await.map_or(
+        String::from("error fetching quote from fortune"),
+        |o| {
             String::from_utf8(o.stdout)
-                .map(|s| s.trim_end().to_string())
-                .unwrap_or(String::from("Error parsing quote from fortune"))
-        })
-        .unwrap_or(String::from("Error fetching quote from fortune"))
+                .map_or(String::from("error parsing quote from fortune"), |s| {
+                    s.trim_end().to_string()
+                })
+        },
+    )
 }

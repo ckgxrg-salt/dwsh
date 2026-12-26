@@ -264,12 +264,15 @@ impl SystrayItem {
             }
         } else if let Some(pixmap) = &self.icon_pixmap {
             let bytes = Bytes::from(&pixmap.data);
+            let Ok(stride) = usize::try_from(pixmap.width * 4) else {
+                return;
+            };
             let texture = MemoryTexture::new(
                 pixmap.width,
                 pixmap.height,
                 MemoryFormat::A8r8g8b8,
                 &bytes,
-                (pixmap.width * 4) as usize,
+                stride,
             );
             image.set_from_gicon(&texture);
         } else {

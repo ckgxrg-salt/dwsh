@@ -1,10 +1,14 @@
 [package]
 name = "dwsh"
-description = "Main interface for dwsh"
+description = "Daywatch Desktop Shell"
+authors.workspace = true
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+
+[lints]
+workspace = true
 
 [dependencies]
 relm4.workspace = true

@@ -233,7 +233,7 @@ impl AsyncComponent for Media {
 
     async fn init(
         _init: Self::Init,
-        _root: Self::Root,
+        root: Self::Root,
         sender: AsyncComponentSender<Self>,
     ) -> AsyncComponentParts<Self> {
         Self::run_service(&sender).await;
@@ -315,6 +315,7 @@ impl AsyncComponent for Media {
         }
     }
 
+    #[expect(clippy::unused_async_trait_impl, reason = "Required by Relm4")]
     async fn update_cmd(
         &mut self,
         message: Self::CommandOutput,
@@ -390,12 +391,12 @@ impl Media {
         if let Some(player) = &self.active_player {
             let token = CancellationToken::new();
 
-            let _token = token.clone();
+            let t = token.clone();
             let mut track_info = watch_all!(player.metadata, cover_art, title, artist, length);
             sender.command(|out, shutdown| async move {
                 tokio::select! {
-                    _ = _token.cancelled() => (),
-                    _ = shutdown.register(async move {
+                    () = t.cancelled() => (),
+                    () = shutdown.register(async move {
                             while let Some(value) = track_info.next().await {
                                 let mut cover_art = value.cover_art.get();
                                 // Fallback, try to use `art_url` to work out a cover art.
@@ -411,12 +412,12 @@ impl Media {
                 }
             });
 
-            let _token = token.clone();
+            let t = token.clone();
             let mut playback = player.playback_state.watch();
             sender.command(|out, shutdown| async move {
                 tokio::select! {
-                    _ = _token.cancelled() => (),
-                    _ = shutdown.register(async move {
+                    () = t.cancelled() => (),
+                    () = shutdown.register(async move {
                             while let Some(value) = playback.next().await {
                                 let _ = out.send(MediaCmd::Playback(value));
                             }
@@ -425,12 +426,12 @@ impl Media {
                 }
             });
 
-            let _token = token.clone();
+            let t = token.clone();
             let mut position = player.position.watch();
             sender.command(|out, shutdown| async move {
                 tokio::select! {
-                    _ = _token.cancelled() => (),
-                    _ = shutdown.register(async move {
+                    () = t.cancelled() => (),
+                    () = shutdown.register(async move {
                             while let Some(value) = position.next().await {
                                 let _ = out.send(MediaCmd::Position(value));
                             }

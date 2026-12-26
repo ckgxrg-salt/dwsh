@@ -23,7 +23,7 @@ pub struct Dashboard {
     calendar: Controller<Calendar>,
     media: AsyncController<Media>,
     quote: AsyncController<Quote>,
-    stats: AsyncController<Stats>,
+    stats: Controller<Stats>,
     switches: AsyncController<Switches>,
     systray: AsyncController<Systray>,
 }
