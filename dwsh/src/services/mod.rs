@@ -2,6 +2,7 @@
 pub(crate) mod battery;
 pub(crate) mod clock;
 pub(crate) mod ipc;
+pub(crate) mod mpris;
 pub(crate) mod niri;
 pub(crate) mod wayle;
 

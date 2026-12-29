@@ -26,13 +26,13 @@ pub(super) struct Media {
     state: PlaybackState,
     position: Duration,
     length: Option<Duration>,
+    can_go_previous: bool,
+    can_control: bool,
+    can_go_next: bool,
 
     // Constant
     player_name: String,
     player_icon: Option<gio::Icon>,
-    can_go_previous: bool,
-    can_control: bool,
-    can_go_next: bool,
 }
 
 #[derive(Debug)]
