@@ -1,9 +1,90 @@
 //! Media control service
 
-use std::{collections::HashMap, time::Duration};
+use std::{cmp::Ordering, collections::HashMap, time::Duration};
 
+use futures::StreamExt;
+use relm4::SharedState;
 use serde::{Deserialize, Serialize};
-use zbus::{ObjectPath, OwnedObjectPath, OwnedVariant, Type, proxy};
+use zbus::{
+    Connection, ObjectPath, OwnedObjectPath, OwnedVariant, Type,
+    fdo::DBusProxy,
+    names::{BusName, OwnedBusName},
+    proxy,
+};
+
+const MPRIS_PREFIX: &str = "org.mpris.MediaPlayer2.";
+
+pub static PLAYER_COUNT: SharedState<usize> = SharedState::new();
+pub static IDENTITY: SharedState<String> = SharedState::new();
+pub static DESKTOP_ENTRY: SharedState<Option<String>> = SharedState::new();
+pub static METADATA: SharedState<Metadata> = SharedState::new();
+pub static PLAYBACK_STATUS: SharedState<PlaybackStatus> = SharedState::new();
+pub static POSITION: SharedState<Duration> = SharedState::new();
+pub static CAN_GO_NEXT: SharedState<bool> = SharedState::new();
+pub static CAN_GO_PREVIOUS: SharedState<bool> = SharedState::new();
+pub static CAN_SEEK: SharedState<bool> = SharedState::new();
+pub static CAN_CONTROL: SharedState<bool> = SharedState::new();
+
+fn publish_player_info(player: Option<&Player>) {
+    *IDENTITY.write() = player.map_or_default(|p| p.identity.clone());
+    *DESKTOP_ENTRY.write() = player.and_then(|p| p.desktop_entry.clone());
+}
+
+async fn monitor_players() -> zbus::Result<()> {
+    let conn = Connection::session().await?;
+    let dbus = DBusProxy::new(&conn).await?;
+
+    let mut stream = dbus.receive_name_owner_changed().await?;
+    let names = dbus
+        .list_names()
+        .await?
+        .into_iter()
+        .filter(|name| name.as_str().starts_with(MPRIS_PREFIX));
+
+    let mut manager = PlayerManager::default();
+    for name in names {
+        if let Ok(player) = Player::new(&conn, &name).await {
+            manager.insert(player);
+        }
+    }
+    publish_player_info(manager.active());
+    *PLAYER_COUNT.write() = manager.players.len();
+
+    while let Some(change) = stream.next().await {
+        let Ok(args) = change.args() else {
+            continue;
+        };
+        let name = args.name();
+        if !name.as_str().starts_with(MPRIS_PREFIX) {
+            continue;
+        }
+
+        let count = manager.players.len();
+        let active_changed = if args.new_owner().is_none() {
+            manager.remove(name)
+        } else {
+            // An arrival during ListNames may already be in the initial snapshot.
+            if args.old_owner().is_none() && manager.index_of(name).is_some() {
+                continue;
+            }
+            let destination = OwnedBusName::from(name.clone());
+            match Player::new(&conn, &destination).await {
+                Ok(player) => manager.insert(player),
+                // The previous owner is gone even if its replacement failed.
+                Err(_) => manager.remove(name),
+            }
+        };
+
+        if active_changed {
+            publish_player_info(manager.active());
+        }
+        if manager.players.len() != count {
+            *PLAYER_COUNT.write() = manager.players.len();
+        }
+    }
+
+    Ok(())
+}
 
 #[proxy(
     interface = "org.mpris.MediaPlayer2",
@@ -55,15 +136,25 @@ trait PlayerState {
     fn can_control(&self) -> zbus::Result<bool>;
 }
 
-#[derive(Serialize, Deserialize, Type)]
+pub(crate) enum MprisCommand {
+    Next,
+    Prev,
+    PlayPause,
+    SetPosition(Duration),
+    NextPlayer,
+    PrevPlayer,
+}
+
+#[derive(Serialize, Deserialize, Type, Default)]
 #[zbus(signature = "s")]
 pub(crate) enum PlaybackStatus {
     Playing,
     Paused,
+    #[default]
     Stopped,
 }
 
-#[derive(Deserialize, Type)]
+#[derive(Deserialize, Type, Default)]
 #[serde(from = "HashMap<String, OwnedVariant>")]
 #[zbus(signature = "a{sv}")]
 pub(crate) struct Metadata {
@@ -106,6 +197,114 @@ impl From<HashMap<String, OwnedVariant>> for Metadata {
             art_url,
             length,
             track_id,
+        }
+    }
+}
+
+struct Player {
+    identity: String,
+    desktop_entry: Option<String>,
+    proxy: PlayerStateProxy<'static>,
+}
+
+impl Player {
+    /// Constructs a new player based on a bus name
+    async fn new(conn: &Connection, name: &OwnedBusName) -> zbus::Result<Self> {
+        let info = PlayerInfoProxy::new(conn, name).await?;
+        let identity = info.identity().await?;
+        let desktop_entry = info.desktop_entry().await.ok();
+
+        let state = PlayerStateProxy::new(conn, name.clone()).await?;
+        Ok(Self {
+            identity,
+            desktop_entry,
+            proxy: state,
+        })
+    }
+}
+
+#[derive(Default)]
+struct PlayerManager {
+    players: Vec<Player>,
+    active: Option<usize>,
+}
+
+impl PlayerManager {
+    fn active(&self) -> Option<&Player> {
+        self.active.and_then(|index| self.players.get(index))
+    }
+
+    fn next(&mut self) -> bool {
+        let Some(active) = self.active else {
+            return false;
+        };
+        let len = self.players.len();
+        if len <= 1 {
+            return false;
+        }
+        self.active = Some((active + 1) % len);
+        true
+    }
+
+    fn prev(&mut self) -> bool {
+        let Some(active) = self.active else {
+            return false;
+        };
+        let len = self.players.len();
+        if len <= 1 {
+            return false;
+        }
+        self.active = Some((active + len - 1) % len);
+        true
+    }
+
+    fn index_of(&self, name: &BusName<'_>) -> Option<usize> {
+        self.players
+            .iter()
+            .position(|player| player.proxy.inner().destination() == name)
+    }
+
+    fn insert(&mut self, player: Player) -> bool {
+        if let Some(index) = self.index_of(player.proxy.inner().destination()) {
+            self.players[index] = player;
+            return self.active == Some(index);
+        }
+        self.players.push(player);
+        if self.active.is_none() {
+            debug_assert!(
+                self.players.len() == 1,
+                "None active player must correspond to empty player list"
+            );
+            self.active = Some(0);
+            true
+        } else {
+            false
+        }
+    }
+
+    fn remove(&mut self, name: &BusName<'_>) -> bool {
+        let Some(target) = self.index_of(name) else {
+            return false;
+        };
+
+        let cur = self.active.expect("Should have an active player");
+        self.players.remove(target);
+
+        if self.players.is_empty() {
+            self.active = None;
+            return true;
+        }
+
+        match target.cmp(&cur) {
+            Ordering::Less => {
+                self.active = Some(cur - 1);
+                false
+            }
+            Ordering::Equal => {
+                self.active = Some(cur.min(self.players.len() - 1));
+                true
+            }
+            Ordering::Greater => false,
         }
     }
 }

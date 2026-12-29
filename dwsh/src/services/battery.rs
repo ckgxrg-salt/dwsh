@@ -1,38 +1,19 @@
 use futures::StreamExt;
 use relm4::SharedState;
 use serde_repr::Deserialize_repr;
-use zbus::{Type, proxy};
+use zbus::{Connection, Type, proxy};
 
 pub static PERCENTAGE: SharedState<f64> = SharedState::new();
 pub static STATE: SharedState<State> = SharedState::new();
 pub static WARNING_LEVEL: SharedState<WarningLevel> = SharedState::new();
 pub static ICON_NAME: SharedState<String> = SharedState::new();
 
-#[proxy(
-    interface = "org.freedesktop.UPower.Device",
-    default_service = "org.freedesktop.UPower",
-    default_path = "/org/freedesktop/UPower/devices/DisplayDevice"
-)]
-trait Battery {
-    #[zbus(property)]
-    fn percentage(&self) -> zbus::Result<f64>;
-
-    #[zbus(property)]
-    fn state(&self) -> zbus::Result<State>;
-
-    #[zbus(property)]
-    fn warning_level(&self) -> zbus::Result<WarningLevel>;
-
-    #[zbus(property)]
-    fn icon_name(&self) -> zbus::Result<String>;
-}
-
 pub fn start_service() {
     relm4::spawn(battery_service());
 }
 
 async fn battery_service() {
-    let Ok(connection) = zbus::Connection::system().await else {
+    let Ok(connection) = Connection::system().await else {
         eprintln!("failed to connect to D-Bus system bus");
         return;
     };
@@ -70,6 +51,25 @@ async fn battery_service() {
             }
         }
     }
+}
+
+#[proxy(
+    interface = "org.freedesktop.UPower.Device",
+    default_service = "org.freedesktop.UPower",
+    default_path = "/org/freedesktop/UPower/devices/DisplayDevice"
+)]
+trait Battery {
+    #[zbus(property)]
+    fn percentage(&self) -> zbus::Result<f64>;
+
+    #[zbus(property)]
+    fn state(&self) -> zbus::Result<State>;
+
+    #[zbus(property)]
+    fn warning_level(&self) -> zbus::Result<WarningLevel>;
+
+    #[zbus(property)]
+    fn icon_name(&self) -> zbus::Result<String>;
 }
 
 #[derive(Default, Deserialize_repr, Type, Clone, Copy)]
