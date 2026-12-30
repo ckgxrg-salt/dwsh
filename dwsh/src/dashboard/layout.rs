@@ -86,7 +86,7 @@ pub(super) fn watch_monitor(window: &Window, canvas: &Fixed, grid: &Grid) {
         }
     };
 
-    window.connect_realize(move |window| {
+    let on_realize = move |window: &Window| {
         let Some(surface) = window.surface() else {
             return;
         };
@@ -96,8 +96,13 @@ pub(super) fn watch_monitor(window: &Window, canvas: &Fixed, grid: &Grid) {
         // The compositor may choose another output, including after a hotplug.
         let follow = follow.clone();
         surface.connect_enter_monitor(move |_, monitor| follow(monitor));
-    });
+    };
+    window.connect_realize(on_realize.clone());
     window.connect_unrealize(move |_| disconnect());
+
+    if window.is_realized() {
+        on_realize(window);
+    }
 }
 
 #[cfg(test)]
