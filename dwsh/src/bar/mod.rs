@@ -33,7 +33,7 @@ pub enum BarMode {
 impl Display for BarMode {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         self.to_possible_value()
-            .expect("no BarMode variants should be skipped")
+            .expect("no `BarMode` variants should be skipped")
             .get_name()
             .fmt(f)
     }

@@ -1,7 +1,7 @@
 use futures::StreamExt;
 use relm4::SharedState;
 use serde_repr::Deserialize_repr;
-use zbus::{Connection, Type, proxy};
+use zbus::{Connection, Type};
 
 pub static PERCENTAGE: SharedState<f64> = SharedState::new();
 pub static STATE: SharedState<State> = SharedState::new();
@@ -53,7 +53,7 @@ async fn battery_service() {
     }
 }
 
-#[proxy(
+#[zbus::proxy(
     interface = "org.freedesktop.UPower.Device",
     default_service = "org.freedesktop.UPower",
     default_path = "/org/freedesktop/UPower/devices/DisplayDevice"

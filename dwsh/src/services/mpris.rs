@@ -9,7 +9,6 @@ use zbus::{
     Connection, ObjectPath, OwnedObjectPath, OwnedVariant, Type,
     fdo::DBusProxy,
     names::{BusName, OwnedBusName},
-    proxy,
 };
 
 const MPRIS_PREFIX: &str = "org.mpris.MediaPlayer2.";
@@ -30,11 +29,11 @@ fn publish_player_info(player: Option<&Player>) {
     *DESKTOP_ENTRY.write() = player.and_then(|p| p.desktop_entry.clone());
 }
 
-async fn monitor_players() -> zbus::Result<()> {
+async fn monitor_player_list() -> zbus::Result<()> {
     let conn = Connection::session().await?;
     let dbus = DBusProxy::new(&conn).await?;
 
-    let mut stream = dbus.receive_name_owner_changed().await?;
+    let mut player_list = dbus.receive_name_owner_changed().await?;
     let names = dbus
         .list_names()
         .await?
@@ -82,11 +81,89 @@ async fn monitor_players() -> zbus::Result<()> {
             *PLAYER_COUNT.write() = manager.players.len();
         }
     }
-
-    Ok(())
 }
 
-#[proxy(
+async fn monitor_player(proxy: Option<PlayerStateProxy<'static>>) -> zbus::Result<()> {
+    match proxy {
+        Some(proxy) => monitor_active_player(proxy).await,
+        None => std::future::pending().await,
+    }
+}
+
+fn publish_position(micros: i64) {
+    if let Ok(micros) = u64::try_from(micros) {
+        *POSITION.write() = Duration::from_micros(micros);
+    }
+}
+
+async fn refresh_position(proxy: &PlayerStateProxy<'_>) {
+    if let Ok(micros) = proxy.position().await {
+        publish_position(micros);
+    }
+}
+
+async fn monitor_active_player(proxy: PlayerStateProxy<'static>) -> zbus::Result<()> {
+    let mut metadata = proxy.receive_metadata_changed().await;
+    let mut playback = proxy.receive_playback_status_changed().await;
+    let mut can_go_next = proxy.receive_can_go_next_changed().await;
+    let mut can_go_previous = proxy.receive_can_go_previous_changed().await;
+    let mut can_seek = proxy.receive_can_seek_changed().await;
+    let mut seeked = proxy.receive_seeked().await?;
+
+    *CAN_CONTROL.write() = proxy.can_control().await.unwrap_or(false);
+    let mut playing = false;
+    let mut interval = tokio::time::interval(Duration::from_secs(1));
+    interval.set_missed_tick_behavior(MissedTickBehavior::Skip);
+
+    loop {
+        tokio::select! {
+            Some(change) = metadata.next() => {
+                if let Ok(value) = change.get().await {
+                    *METADATA.write() = value;
+                    refresh_position(&proxy).await;
+                    interval.reset();
+                }
+            }
+            Some(change) = playback.next() => {
+                if let Ok(value) = change.get().await {
+                    playing = value == PlaybackStatus::Playing;
+                    *PLAYBACK_STATUS.write() = value;
+                    refresh_position(&proxy).await;
+                    interval.reset();
+                }
+            }
+            Some(change) = can_go_next.next() => {
+                if let Ok(value) = change.get().await {
+                    *CAN_GO_NEXT.write() = value;
+                }
+            }
+            Some(change) = can_go_previous.next() => {
+                if let Ok(value) = change.get().await {
+                    *CAN_GO_PREVIOUS.write() = value;
+                }
+            }
+            Some(change) = can_seek.next() => {
+                if let Ok(value) = change.get().await {
+                    *CAN_SEEK.write() = value;
+                }
+            }
+            signal = seeked.next() => {
+                let Some(signal) = signal else {
+                    return Ok(());
+                };
+                if let Ok(args) = signal.args() {
+                    publish_position(*args.position());
+                    interval.reset();
+                }
+            }
+            _ = interval.tick(), if playing => {
+                refresh_position(&proxy).await;
+            }
+        }
+    }
+}
+
+#[zbus::proxy(
     interface = "org.mpris.MediaPlayer2",
     default_path = "/org/mpris/MediaPlayer2"
 )]
@@ -98,7 +175,7 @@ trait PlayerInfo {
     fn desktop_entry(&self) -> zbus::Result<String>;
 }
 
-#[proxy(
+#[zbus::proxy(
     interface = "org.mpris.MediaPlayer2.Player",
     default_path = "/org/mpris/MediaPlayer2"
 )]
@@ -145,7 +222,7 @@ pub(crate) enum MprisCommand {
     PrevPlayer,
 }
 
-#[derive(Serialize, Deserialize, Type, Default)]
+#[derive(Serialize, Deserialize, Type, Default, PartialEq)]
 #[zbus(signature = "s")]
 pub(crate) enum PlaybackStatus {
     Playing,
@@ -273,7 +350,7 @@ impl PlayerManager {
         if self.active.is_none() {
             debug_assert!(
                 self.players.len() == 1,
-                "None active player must correspond to empty player list"
+                "should have exactly one active player"
             );
             self.active = Some(0);
             true
@@ -287,7 +364,7 @@ impl PlayerManager {
             return false;
         };
 
-        let cur = self.active.expect("Should have an active player");
+        let cur = self.active.expect("should have an active player");
         self.players.remove(target);
 
         if self.players.is_empty() {
