@@ -1,10 +1,14 @@
 //! Media control service
 
-use std::{cmp::Ordering, collections::HashMap, time::Duration};
+use std::{cmp::Ordering, collections::HashMap, fmt::Display, sync::OnceLock, time::Duration};
 
 use futures::StreamExt;
 use relm4::SharedState;
 use serde::{Deserialize, Serialize};
+use tokio::{
+    sync::mpsc::{Receiver, Sender},
+    time::MissedTickBehavior,
+};
 use zbus::{
     Connection, ObjectPath, OwnedObjectPath, OwnedVariant, Type,
     fdo::DBusProxy,
@@ -18,18 +22,48 @@ pub static IDENTITY: SharedState<String> = SharedState::new();
 pub static DESKTOP_ENTRY: SharedState<Option<String>> = SharedState::new();
 pub static METADATA: SharedState<Metadata> = SharedState::new();
 pub static PLAYBACK_STATUS: SharedState<PlaybackStatus> = SharedState::new();
-pub static POSITION: SharedState<Duration> = SharedState::new();
+pub static POSITION: SharedState<MprisTime> = SharedState::new();
 pub static CAN_GO_NEXT: SharedState<bool> = SharedState::new();
 pub static CAN_GO_PREVIOUS: SharedState<bool> = SharedState::new();
 pub static CAN_SEEK: SharedState<bool> = SharedState::new();
 pub static CAN_CONTROL: SharedState<bool> = SharedState::new();
+
+static COMMAND_TX: OnceLock<Sender<MprisCommand>> = OnceLock::new();
+
+pub fn send(cmd: MprisCommand) {
+    let _ = COMMAND_TX
+        .get()
+        .expect("mpris service should be initialised")
+        .try_send(cmd);
+}
 
 fn publish_player_info(player: Option<&Player>) {
     *IDENTITY.write() = player.map_or_default(|p| p.identity.clone());
     *DESKTOP_ENTRY.write() = player.and_then(|p| p.desktop_entry.clone());
 }
 
-async fn monitor_player_list() -> zbus::Result<()> {
+fn reset_states() {
+    *METADATA.write() = Metadata::default();
+    *POSITION.write() = MprisTime::default();
+    *PLAYBACK_STATUS.write() = PlaybackStatus::Stopped;
+    *CAN_CONTROL.write() = false;
+    *CAN_SEEK.write() = false;
+    *CAN_GO_NEXT.write() = false;
+    *CAN_GO_PREVIOUS.write() = false;
+}
+
+pub fn start_service() {
+    let (tx, rx) = tokio::sync::mpsc::channel(32);
+    COMMAND_TX.set(tx).expect("mpris service initialised twice");
+
+    relm4::spawn(async {
+        let _ = mpris_service(rx)
+            .await
+            .map_err(|err| eprintln!("mpris service failed: {err}"));
+    });
+}
+
+async fn mpris_service(mut rx: Receiver<MprisCommand>) -> zbus::Result<()> {
     let conn = Connection::session().await?;
     let dbus = DBusProxy::new(&conn).await?;
 
@@ -43,42 +77,101 @@ async fn monitor_player_list() -> zbus::Result<()> {
     let mut manager = PlayerManager::default();
     for name in names {
         if let Ok(player) = Player::new(&conn, &name).await {
-            manager.insert(player);
+            let _ = manager.insert(player);
         }
     }
     publish_player_info(manager.active());
     *PLAYER_COUNT.write() = manager.players.len();
 
-    while let Some(change) = stream.next().await {
-        let Ok(args) = change.args() else {
-            continue;
-        };
-        let name = args.name();
-        if !name.as_str().starts_with(MPRIS_PREFIX) {
-            continue;
-        }
+    tokio::pin! {
+        let active_monitor = monitor_player(manager.active().map(|p| p.proxy.clone()));
+    }
 
-        let count = manager.players.len();
-        let active_changed = if args.new_owner().is_none() {
-            manager.remove(name)
-        } else {
-            // An arrival during ListNames may already be in the initial snapshot.
-            if args.old_owner().is_none() && manager.index_of(name).is_some() {
-                continue;
+    loop {
+        let active_changed = tokio::select! {
+            // Change to the players list
+            Some(change) = player_list.next() => {
+                let Ok(args) = change.args() else {
+                    continue;
+                };
+                let name = args.name();
+                if !name.as_str().starts_with(MPRIS_PREFIX) {
+                    continue;
+                }
+
+                let count = manager.players.len();
+                let active_changed = if args.new_owner().is_none() {
+                    manager.remove(name)
+                } else {
+                    // An arrival during ListNames may already be in the initial snapshot.
+                    if args.old_owner().is_none() && manager.index_of(name).is_some() {
+                        continue;
+                    }
+                    let destination = OwnedBusName::from(name.clone());
+                    match Player::new(&conn, &destination).await {
+                        Ok(player) => manager.insert(player),
+                        // The previous owner is gone even if its replacement failed.
+                        Err(_) => manager.remove(name),
+                    }
+                };
+
+                if manager.players.len() != count {
+                    *PLAYER_COUNT.write() = manager.players.len();
+                }
+
+                active_changed
             }
-            let destination = OwnedBusName::from(name.clone());
-            match Player::new(&conn, &destination).await {
-                Ok(player) => manager.insert(player),
-                // The previous owner is gone even if its replacement failed.
-                Err(_) => manager.remove(name),
+
+            // Received control command
+            Some(command) = rx.recv() => {
+                match command {
+                    MprisCommand::Next => {
+                        if let Some(active) = manager.active() {
+                            let _ = active.proxy.next().await;
+                        }
+                        false
+                    }
+                    MprisCommand::Prev => {
+                        if let Some(active) = manager.active() {
+                            let _ = active.proxy.previous().await;
+                        }
+                        false
+                    }
+                    MprisCommand::PlayPause => {
+                        if let Some(active) = manager.active() {
+                            let _ = active.proxy.play_pause().await;
+                        }
+                        false
+                    }
+                    MprisCommand::SetPosition(position) => {
+                        if *CAN_SEEK.read() {
+                            let track_id = METADATA.read().track_id.clone();
+                            if let Some(active) = manager.active()
+                                && let Some(track_id) = track_id
+                            {
+                                let _ = active.proxy.set_position(&track_id, position).await;
+                            }
+                        }
+                        false
+                    }
+                    MprisCommand::NextPlayer => manager.next_player(),
+                    MprisCommand::PrevPlayer => manager.prev_player(),
+                }
+            }
+
+            // Change to the active player
+            result = &mut active_monitor => {
+                if let Err(err) = result {
+                    eprintln!("active player reported error: {err}");
+                }
+                true
             }
         };
 
         if active_changed {
+            reset_states();
             publish_player_info(manager.active());
-        }
-        if manager.players.len() != count {
-            *PLAYER_COUNT.write() = manager.players.len();
+            active_monitor.set(monitor_player(manager.active().map(|p| p.proxy.clone())));
         }
     }
 }
@@ -90,15 +183,9 @@ async fn monitor_player(proxy: Option<PlayerStateProxy<'static>>) -> zbus::Resul
     }
 }
 
-fn publish_position(micros: i64) {
-    if let Ok(micros) = u64::try_from(micros) {
-        *POSITION.write() = Duration::from_micros(micros);
-    }
-}
-
 async fn refresh_position(proxy: &PlayerStateProxy<'_>) {
     if let Ok(micros) = proxy.position().await {
-        publish_position(micros);
+        *POSITION.write() = micros;
     }
 }
 
@@ -152,7 +239,7 @@ async fn monitor_active_player(proxy: PlayerStateProxy<'static>) -> zbus::Result
                     return Ok(());
                 };
                 if let Ok(args) = signal.args() {
-                    publish_position(*args.position());
+                    *POSITION.write() = *args.position();
                     interval.reset();
                 }
             }
@@ -186,10 +273,10 @@ trait PlayerState {
 
     fn play_pause(&self) -> zbus::Result<()>;
 
-    fn set_position(&self, track_id: &ObjectPath<'_>, position: i64) -> zbus::Result<()>;
+    fn set_position(&self, track_id: &ObjectPath<'_>, position: MprisTime) -> zbus::Result<()>;
 
     #[zbus(signal)]
-    fn seeked(&self, position: i64) -> zbus::Result<()>;
+    fn seeked(&self, position: MprisTime) -> zbus::Result<()>;
 
     #[zbus(property)]
     fn playback_status(&self) -> zbus::Result<PlaybackStatus>;
@@ -198,7 +285,7 @@ trait PlayerState {
     fn metadata(&self) -> zbus::Result<Metadata>;
 
     #[zbus(property(emits_changed_signal = "false"))]
-    fn position(&self) -> zbus::Result<i64>;
+    fn position(&self) -> zbus::Result<MprisTime>;
 
     #[zbus(property)]
     fn can_go_next(&self) -> zbus::Result<bool>;
@@ -217,18 +304,52 @@ pub(crate) enum MprisCommand {
     Next,
     Prev,
     PlayPause,
-    SetPosition(Duration),
+    SetPosition(MprisTime),
     NextPlayer,
     PrevPlayer,
 }
 
-#[derive(Serialize, Deserialize, Type, Default, PartialEq)]
+#[derive(Serialize, Deserialize, Type, Default, PartialEq, Debug, Clone, Copy)]
 #[zbus(signature = "s")]
 pub(crate) enum PlaybackStatus {
     Playing,
     Paused,
     #[default]
     Stopped,
+}
+
+#[derive(Serialize, Deserialize, Type, Debug, Default, Clone, Copy)]
+#[serde(transparent)]
+#[zbus(signature = "x")]
+pub(crate) struct MprisTime(i64);
+
+impl MprisTime {
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "music length normally stay far from f64 limit"
+    )]
+    pub fn as_secs_f64(self) -> f64 {
+        self.0 as f64 / 1_000_000.0
+    }
+
+    pub fn as_secs(self) -> i64 {
+        self.0 / 1_000_000
+    }
+
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "music length normally stay far from i64 limit"
+    )]
+    pub fn from_secs_f64(seconds: f64) -> Self {
+        Self((seconds * 1_000_000.0).round() as i64)
+    }
+}
+
+impl Display for MprisTime {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let secs = self.as_secs();
+        write!(f, "{:02}:{:02}", secs / 60, secs % 60)
+    }
 }
 
 #[derive(Deserialize, Type, Default)]
@@ -238,7 +359,7 @@ pub(crate) struct Metadata {
     pub(crate) title: String,
     pub(crate) artists: Vec<String>,
     pub(crate) art_url: Option<String>,
-    pub(crate) length: Option<Duration>,
+    pub(crate) length: Option<MprisTime>,
     pub(crate) track_id: Option<OwnedObjectPath>,
 }
 
@@ -261,8 +382,7 @@ impl From<HashMap<String, OwnedVariant>> for Metadata {
         let length = value
             .remove("mpris:length")
             .and_then(|value| i64::try_from(value).ok())
-            .and_then(|value| u64::try_from(value).ok())
-            .map(Duration::from_micros);
+            .map(MprisTime);
 
         let track_id = value
             .remove("mpris:trackid")
@@ -311,7 +431,8 @@ impl PlayerManager {
         self.active.and_then(|index| self.players.get(index))
     }
 
-    fn next(&mut self) -> bool {
+    #[must_use]
+    fn next_player(&mut self) -> bool {
         let Some(active) = self.active else {
             return false;
         };
@@ -323,7 +444,8 @@ impl PlayerManager {
         true
     }
 
-    fn prev(&mut self) -> bool {
+    #[must_use]
+    fn prev_player(&mut self) -> bool {
         let Some(active) = self.active else {
             return false;
         };
@@ -341,6 +463,7 @@ impl PlayerManager {
             .position(|player| player.proxy.inner().destination() == name)
     }
 
+    #[must_use]
     fn insert(&mut self, player: Player) -> bool {
         if let Some(index) = self.index_of(player.proxy.inner().destination()) {
             self.players[index] = player;
@@ -359,6 +482,7 @@ impl PlayerManager {
         }
     }
 
+    #[must_use]
     fn remove(&mut self, name: &BusName<'_>) -> bool {
         let Some(target) = self.index_of(name) else {
             return false;
@@ -383,5 +507,19 @@ impl PlayerManager {
             }
             Ordering::Greater => false,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mpris_time_to_string() {
+        assert_eq!(MprisTime::from_secs_f64(59.0).to_string(), "00:59");
+        assert_eq!(MprisTime::from_secs_f64(60.0).to_string(), "01:00");
+        assert_eq!(MprisTime::from_secs_f64(91.0).to_string(), "01:31");
+        assert_eq!(MprisTime::from_secs_f64(119.0).to_string(), "01:59");
+        assert_eq!(MprisTime::from_secs_f64(120.0).to_string(), "02:00");
     }
 }

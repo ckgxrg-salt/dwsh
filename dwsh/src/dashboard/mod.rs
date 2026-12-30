@@ -21,7 +21,7 @@ use systray::Systray;
 
 pub struct Dashboard {
     calendar: Controller<Calendar>,
-    media: AsyncController<Media>,
+    media: Controller<Media>,
     quote: AsyncController<Quote>,
     stats: Controller<Stats>,
     switches: AsyncController<Switches>,

@@ -10,6 +10,7 @@ pub fn init_services() {
     clock::start_service();
     niri::start_service();
     ipc::start_service();
+    mpris::start_service();
     #[cfg(feature = "battery")]
     battery::start_service();
 }

@@ -1,66 +1,57 @@
 //! Media controls from MPRIS.
 
+use std::path::PathBuf;
+
 use gtk4::{gio, glib::Propagation, prelude::*};
 use relm4::prelude::*;
 
-use futures::StreamExt;
-use std::{sync::Arc, time::Duration};
-use tokio_util::sync::CancellationToken;
-use wayle_core::watch_all;
-use wayle_media::{core::player::Player, types::PlaybackState};
-
-use crate::{services::wayle::media_service, utils::app_icon};
+use crate::services::mpris::{
+    self, CAN_CONTROL, CAN_GO_NEXT, CAN_GO_PREVIOUS, CAN_SEEK, DESKTOP_ENTRY, IDENTITY, METADATA,
+    MprisCommand, MprisTime, PLAYBACK_STATUS, PLAYER_COUNT, POSITION, PlaybackStatus,
+};
+use crate::utils::app_icon;
 
 static PAUSE_ICON_NAME: &str = "media-playback-pause-symbolic";
 static PLAY_ICON_NAME: &str = "media-playback-start-symbolic";
 
+#[derive(Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "as stated by the MPRIS specification"
+)]
 pub(super) struct Media {
-    players: Vec<Arc<Player>>,
-    active_player: Option<Arc<Player>>,
-    cancellation_token: Option<CancellationToken>,
+    player_count: usize,
 
-    // Dynamic
-    cover_art: Option<String>,
+    cover_art: Option<PathBuf>,
     title: String,
     artist: String,
-    state: PlaybackState,
-    position: Duration,
-    length: Option<Duration>,
+    status: PlaybackStatus,
+    position: MprisTime,
+    length: Option<MprisTime>,
     can_go_previous: bool,
     can_control: bool,
     can_go_next: bool,
+    can_seek: bool,
 
-    // Constant
     player_name: String,
     player_icon: Option<gio::Icon>,
 }
 
 #[derive(Debug)]
 pub(super) enum MediaMsg {
-    NextPlayer,
-    PrevPlayer,
-
-    PlayPause,
-    Next,
-    Prev,
-    Position(Duration),
+    RefreshPlayer,
+    DesktopEntry(Option<String>),
+    RefreshMetadata,
+    RefreshCapabilities,
+    PlaybackStatus(PlaybackStatus),
+    Position(MprisTime),
 }
 
-#[derive(Debug)]
-pub(super) enum MediaCmd {
-    PlayerList(Vec<Arc<Player>>),
-
-    TrackInfo(Option<String>, String, String, Option<Duration>),
-    Playback(PlaybackState),
-    Position(Duration),
-}
-
-#[relm4::component(async, pub(super))]
-impl AsyncComponent for Media {
+#[relm4::component(pub(super))]
+impl SimpleComponent for Media {
     type Init = ();
     type Input = MediaMsg;
     type Output = ();
-    type CommandOutput = MediaCmd;
 
     view! {
         gtk::Box {
@@ -76,9 +67,9 @@ impl AsyncComponent for Media {
                     set_tooltip_text: Some("Previous Player"),
                     set_icon_name: "go-previous-symbolic",
                     #[watch]
-                    set_visible: model.players.len() > 1,
+                    set_visible: model.player_count > 1,
 
-                    connect_clicked => MediaMsg::PrevPlayer,
+                    connect_clicked => |_| mpris::send(MprisCommand::PrevPlayer),
                 },
                 #[wrap(Some)]
                 set_center_widget = &gtk::Box {
@@ -107,15 +98,15 @@ impl AsyncComponent for Media {
                     set_tooltip_text: Some("Next Player"),
                     set_icon_name: "go-next-symbolic",
                     #[watch]
-                    set_visible: model.players.len() > 1,
+                    set_visible: model.player_count > 1,
 
-                    connect_clicked => MediaMsg::NextPlayer,
+                    connect_clicked => |_| mpris::send(MprisCommand::NextPlayer),
                 },
             },
 
             gtk::Separator,
 
-            if model.active_player.is_some() {
+            if model.player_count >= 1 {
                 gtk::Grid {
                     add_css_class: "player-controls",
                     set_row_spacing: 10,
@@ -155,14 +146,14 @@ impl AsyncComponent for Media {
                         set_hexpand: true,
 
                         #[watch]
-                        set_value: model.position.as_secs_f64(),
+                        set_sensitive: model.can_seek && model.length.is_some_and(|length| length.as_secs_f64() > 0.0),
                         #[watch]
-                        set_range: (0.0, model.length.unwrap_or_default().as_secs_f64()),
+                        set_range: (0.0, model.length.unwrap_or_default().as_secs_f64().max(0.0)),
+                        #[watch]
+                        set_value: model.position.as_secs_f64(),
 
-                        connect_change_value[sender] => move |_, _, value| {
-                            if let Ok(dur) = Duration::try_from_secs_f64(value) {
-                                sender.input(MediaMsg::Position(dur));
-                            }
+                        connect_change_value => move |_, _, value| {
+                            mpris::send(MprisCommand::SetPosition(MprisTime::from_secs_f64(value)));
                             Propagation::Stop
                         }
                     },
@@ -173,7 +164,7 @@ impl AsyncComponent for Media {
                             #[watch]
                             set_visible: model.length.is_some(),
                             #[watch]
-                            set_label: &length_str(model.position),
+                            set_label: &model.position.to_string(),
                         },
 
                         #[wrap(Some)]
@@ -188,17 +179,17 @@ impl AsyncComponent for Media {
                                 #[watch]
                                 set_visible: model.can_go_previous,
 
-                                connect_clicked => MediaMsg::Prev,
+                                connect_clicked => |_| mpris::send(MprisCommand::Prev),
                             },
                             gtk::Button {
                                 set_height_request: 30,
 
                                 #[watch]
-                                set_icon_name: playback_icon_name(model.state),
+                                set_icon_name: playback_icon_name(model.status),
                                 #[watch]
                                 set_visible: model.can_control,
 
-                                connect_clicked => MediaMsg::PlayPause,
+                                connect_clicked => |_| mpris::send(MprisCommand::PlayPause),
                             },
                             gtk::Button {
                                 set_height_request: 30,
@@ -207,7 +198,7 @@ impl AsyncComponent for Media {
                                 #[watch]
                                 set_visible: model.can_go_next,
 
-                                connect_clicked => MediaMsg::Next,
+                                connect_clicked => |_| mpris::send(MprisCommand::Next),
                             }
                         },
 
@@ -216,7 +207,7 @@ impl AsyncComponent for Media {
                             #[watch]
                             set_visible: model.length.is_some(),
                             #[watch]
-                            set_label: &length_str(model.length.unwrap_or_default()),
+                            set_label: &model.length.unwrap_or_default().to_string(),
                         },
                     },
                 }
@@ -231,243 +222,94 @@ impl AsyncComponent for Media {
         },
     }
 
-    async fn init(
+    fn init(
         _init: Self::Init,
         root: Self::Root,
-        sender: AsyncComponentSender<Self>,
-    ) -> AsyncComponentParts<Self> {
-        Self::run_service(&sender).await;
+        sender: ComponentSender<Self>,
+    ) -> ComponentParts<Self> {
+        Self::watch_properties(&sender);
 
-        let model = Self {
-            players: Vec::new(),
-            active_player: None,
-            cancellation_token: None,
-
-            cover_art: None,
-            artist: String::default(),
-            title: String::default(),
-            state: PlaybackState::Stopped,
-            position: Duration::default(),
-            length: None,
-
-            player_name: String::new(),
-            player_icon: None,
-            can_go_previous: false,
-            can_control: false,
-            can_go_next: false,
+        let desktop_entry = DESKTOP_ENTRY.read().clone();
+        let mut model = Self {
+            player_count: *PLAYER_COUNT.read(),
+            player_name: IDENTITY.read().clone(),
+            player_icon: desktop_entry.as_deref().and_then(app_icon),
+            status: *PLAYBACK_STATUS.read(),
+            position: *POSITION.read(),
+            ..Self::default()
         };
+        model.refresh_metadata();
+        model.refresh_capabilities();
         let widgets = view_output!();
-        AsyncComponentParts { model, widgets }
+        ComponentParts { model, widgets }
     }
 
-    async fn update(
-        &mut self,
-        message: Self::Input,
-        sender: AsyncComponentSender<Self>,
-        _root: &Self::Root,
-    ) {
-        if let Some(player) = &self.active_player {
-            match message {
-                MediaMsg::NextPlayer => {
-                    if let Some(current_index) = self.players.iter().position(|p| *p == *player) {
-                        let next_index = if current_index == self.players.len() - 1 {
-                            0
-                        } else {
-                            current_index + 1
-                        };
-                        let next = self.players.get(next_index).cloned();
-                        self.set_active_player(next, &sender);
-                    }
-                }
-                MediaMsg::PrevPlayer => {
-                    if let Some(current_index) = self.players.iter().position(|p| *p == *player) {
-                        let next_index = if current_index == 0 {
-                            self.players.len() - 1
-                        } else {
-                            current_index - 1
-                        };
-                        let next = self.players.get(next_index).cloned();
-                        self.set_active_player(next, &sender);
-                    }
-                }
-                MediaMsg::PlayPause => {
-                    let _ = player.play_pause().await;
-                }
-                MediaMsg::Prev => {
-                    let _ = player.previous().await;
-                }
-                MediaMsg::Next => {
-                    let _ = player.next().await;
-                }
-                MediaMsg::Position(pos) => {
-                    let (Ok(new), Ok(old)) = (
-                        i64::try_from(pos.as_micros()),
-                        i64::try_from(self.position.as_micros()),
-                    ) else {
-                        return;
-                    };
-
-                    if player.can_seek.get() && player.seek(new - old).await.is_ok() {
-                        self.position = pos;
-                    }
-                }
-            }
-        }
-    }
-
-    #[expect(clippy::unused_async_trait_impl, reason = "Required by Relm4")]
-    async fn update_cmd(
-        &mut self,
-        message: Self::CommandOutput,
-        sender: AsyncComponentSender<Self>,
-        _root: &Self::Root,
-    ) {
+    fn update(&mut self, message: Self::Input, _sender: ComponentSender<Self>) {
         match message {
-            MediaCmd::PlayerList(list) => {
-                let active = self.active_player.as_ref();
-                if active.is_none_or(|player| !list.contains(player)) {
-                    self.set_active_player(list.first().cloned(), &sender);
-                }
-                self.players = list;
+            MediaMsg::RefreshPlayer => {
+                self.player_count = *PLAYER_COUNT.read();
+                self.player_name.clone_from(&IDENTITY.read());
             }
-            MediaCmd::TrackInfo(cover_art, title, artist, length) => {
-                self.cover_art = cover_art;
-                self.title = title;
-                self.artist = artist;
-                self.length = length;
-                self.position = Duration::default();
-            }
-            MediaCmd::Playback(state) => {
-                self.state = state;
-            }
-            MediaCmd::Position(position) => {
-                self.position = position;
-            }
+            MediaMsg::DesktopEntry(entry) => self.player_icon = entry.as_deref().and_then(app_icon),
+            MediaMsg::RefreshMetadata => self.refresh_metadata(),
+            MediaMsg::RefreshCapabilities => self.refresh_capabilities(),
+            MediaMsg::PlaybackStatus(status) => self.status = status,
+            MediaMsg::Position(pos) => self.position = pos,
         }
     }
 }
 
 impl Media {
-    async fn run_service(sender: &AsyncComponentSender<Media>) {
-        let service = media_service().await;
+    fn refresh_metadata(&mut self) {
+        let meta = METADATA.read();
+        self.cover_art = meta.art_url.as_deref().and_then(resolve_cover_art);
+        self.artist = meta.artists.join(", ");
+        self.title.clone_from(&meta.title);
+        self.length = meta.length;
+    }
 
-        let mut player_list = service.player_list.watch();
-        sender.command(|out, shutdown| {
-            shutdown
-                .register(async move {
-                    while let Some(list) = player_list.next().await {
-                        let _ = out.send(MediaCmd::PlayerList(list));
-                    }
-                })
-                .drop_on_shutdown()
+    fn refresh_capabilities(&mut self) {
+        self.can_go_next = *CAN_GO_NEXT.read();
+        self.can_go_previous = *CAN_GO_PREVIOUS.read();
+        self.can_control = *CAN_CONTROL.read();
+        self.can_seek = *CAN_SEEK.read();
+    }
+
+    fn watch_properties(sender: &ComponentSender<Media>) {
+        PLAYER_COUNT.subscribe(sender.input_sender(), |_| MediaMsg::RefreshPlayer);
+        IDENTITY.subscribe(sender.input_sender(), |_| MediaMsg::RefreshPlayer);
+        DESKTOP_ENTRY.subscribe(sender.input_sender(), |entry| {
+            MediaMsg::DesktopEntry(entry.clone())
         });
-    }
 
-    fn set_active_player(
-        &mut self,
-        player: Option<Arc<Player>>,
-        sender: &AsyncComponentSender<Media>,
-    ) {
-        if let Some(token) = &self.cancellation_token {
-            token.cancel();
-        }
-        if let Some(player) = &player {
-            self.player_name = player.identity.get();
-            self.player_icon = player.desktop_entry.get().as_deref().and_then(app_icon);
-            self.can_go_previous = player.can_go_previous.get();
-            self.can_control = player.can_control.get();
-            self.can_go_next = player.can_go_next.get();
-        } else {
-            self.player_name.clear();
-            self.player_icon = None;
-        }
-        self.active_player = player;
-        self.run_active_player_service(sender);
-    }
+        METADATA.subscribe(sender.input_sender(), |_| MediaMsg::RefreshMetadata);
 
-    /// Monitors changes of active player async.
-    /// Does nothing if `self.active_player` is [`None`].
-    fn run_active_player_service(&mut self, sender: &AsyncComponentSender<Media>) {
-        if let Some(player) = &self.active_player {
-            let token = CancellationToken::new();
+        PLAYBACK_STATUS.subscribe(sender.input_sender(), |status| {
+            MediaMsg::PlaybackStatus(*status)
+        });
 
-            let t = token.clone();
-            let mut track_info = watch_all!(player.metadata, cover_art, title, artist, length);
-            sender.command(|out, shutdown| async move {
-                tokio::select! {
-                    () = t.cancelled() => (),
-                    () = shutdown.register(async move {
-                            while let Some(value) = track_info.next().await {
-                                let mut cover_art = value.cover_art.get();
-                                // Fallback, try to use `art_url` to work out a cover art.
-                                if cover_art.is_none() {
-                                    let art_url = value.art_url.get();
-                                    cover_art = art_url.map(|url| url.strip_prefix("file://").unwrap_or_default().to_string());
-                                }
+        CAN_GO_NEXT.subscribe(sender.input_sender(), |_| MediaMsg::RefreshCapabilities);
+        CAN_GO_PREVIOUS.subscribe(sender.input_sender(), |_| MediaMsg::RefreshCapabilities);
+        CAN_SEEK.subscribe(sender.input_sender(), |_| MediaMsg::RefreshCapabilities);
+        CAN_CONTROL.subscribe(sender.input_sender(), |_| MediaMsg::RefreshCapabilities);
 
-                                let _ = out.send(MediaCmd::TrackInfo(cover_art, value.title.get(), value.artist.get(), value.length.get()));
-                            }
-                        })
-                        .drop_on_shutdown() => (),
-                }
-            });
-
-            let t = token.clone();
-            let mut playback = player.playback_state.watch();
-            sender.command(|out, shutdown| async move {
-                tokio::select! {
-                    () = t.cancelled() => (),
-                    () = shutdown.register(async move {
-                            while let Some(value) = playback.next().await {
-                                let _ = out.send(MediaCmd::Playback(value));
-                            }
-                        })
-                        .drop_on_shutdown() => (),
-                }
-            });
-
-            let t = token.clone();
-            let mut position = player.position.watch();
-            sender.command(|out, shutdown| async move {
-                tokio::select! {
-                    () = t.cancelled() => (),
-                    () = shutdown.register(async move {
-                            while let Some(value) = position.next().await {
-                                let _ = out.send(MediaCmd::Position(value));
-                            }
-                        })
-                        .drop_on_shutdown() => (),
-                }
-            });
-
-            self.cancellation_token = Some(token);
-        }
+        POSITION.subscribe(sender.input_sender(), |pos| MediaMsg::Position(*pos));
     }
 }
 
-fn length_str(duration: Duration) -> String {
-    let seconds = duration.as_secs();
-    format!("{:02}:{:02}", seconds / 60, seconds % 60)
+fn resolve_cover_art(uri: &str) -> Option<PathBuf> {
+    let file = gio::File::for_uri(uri);
+    if file.has_uri_scheme("file") {
+        file.path()
+    } else {
+        None
+    }
 }
 
-fn playback_icon_name(state: PlaybackState) -> &'static str {
-    if state == PlaybackState::Playing {
+fn playback_icon_name(state: PlaybackStatus) -> &'static str {
+    if state == PlaybackStatus::Playing {
         PAUSE_ICON_NAME
     } else {
         PLAY_ICON_NAME
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{Duration, length_str};
-
-    #[test]
-    fn length_to_str() {
-        assert_eq!(length_str(Duration::from_millis(59_999)), "00:59");
-        assert_eq!(length_str(Duration::from_secs(60)), "01:00");
-        assert_eq!(length_str(Duration::from_secs(91)), "01:31");
-        assert_eq!(length_str(Duration::from_millis(119_999)), "01:59");
-        assert_eq!(length_str(Duration::from_secs(120)), "02:00");
     }
 }

@@ -57,7 +57,7 @@ impl AsyncComponent for Systray {
         AsyncComponentParts { model, widgets }
     }
 
-    #[expect(clippy::unused_async_trait_impl, reason = "Required by Relm4")]
+    #[expect(clippy::unused_async_trait_impl, reason = "required by Relm4")]
     async fn update_cmd(
         &mut self,
         value: Self::CommandOutput,

@@ -16,14 +16,12 @@ gtk4-layer-shell.workspace = true
 gtk4.workspace = true
 
 wayle-core.workspace = true
-wayle-media.workspace = true
 wayle-sysinfo.workspace = true
 wayle-systray.workspace = true
 chrono.workspace = true
 niri-ipc.workspace = true
 zbus.workspace = true
 
-anyhow.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true
 futures.workspace = true

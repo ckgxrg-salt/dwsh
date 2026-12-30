@@ -25,7 +25,7 @@ fn scaled_size(width: i32, height: i32, scale: f32) -> (i32, i32) {
     #[expect(
         clippy::cast_precision_loss,
         clippy::cast_possible_truncation,
-        reason = "Monitor dimensions normally stay far from i32 and f32 limits"
+        reason = "monitor dimensions normally stay far from i32 and f32 limits"
     )]
     let scaled = |length: i32| (length as f32 * scale).ceil() as i32;
     (scaled(width), scaled(height))
@@ -46,7 +46,7 @@ fn resize(window: &Window, canvas: &Fixed, grid: &Grid, monitor: &gdk::Monitor) 
     // Lay out at the original size, then transform both drawing and hit testing.
     #[expect(
         clippy::cast_precision_loss,
-        reason = "Monitor dimensions normally stay far from f32 precision loss limits"
+        reason = "monitor dimensions normally stay far from f32 precision loss limits"
     )]
     let scale = SCALE_FACTOR
         .min(geometry.width() as f32 / width as f32)
