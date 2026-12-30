@@ -3,14 +3,14 @@
 use clap::Subcommand;
 use serde::{Deserialize, Serialize};
 
-use crate::bar::BarMode;
+use crate::common::mode::Mode;
 
 #[derive(Serialize, Deserialize, Subcommand, Default)]
 pub enum IPCCommand {
-    #[command(about = "Control visibility mode of the top bar")]
-    Bar {
+    #[command(about = "Control visibility mode")]
+    Mode {
         #[arg(value_enum)]
-        mode: BarMode,
+        mode: Mode,
     },
     #[command(about = "Show shell status")]
     Status,

@@ -3,15 +3,15 @@
 use std::{io, ops::Deref, os::unix::fs::FileTypeExt, path::PathBuf, time::Duration};
 
 use gtk4::{glib, prelude::*};
-use relm4::SharedState;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{UnixListener, UnixStream},
 };
 
-use crate::ipc::{IPCCommand, IPCReply};
-
-pub(crate) static IPC_COMMAND: SharedState<IPCCommand> = SharedState::new();
+use crate::{
+    common::mode::MODE,
+    ipc::{IPCCommand, IPCReply},
+};
 
 struct IPCSocket {
     listener: UnixListener,
@@ -104,8 +104,8 @@ async fn ipc_service() -> io::Result<()> {
                     )
                     .await;
                 }
-                _ => {
-                    *IPC_COMMAND.write() = command;
+                IPCCommand::Mode { mode } => {
+                    *MODE.write() = mode;
                     reply(&mut stream, IPCReply::Ok).await;
                 }
             }

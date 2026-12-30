@@ -19,7 +19,11 @@ use stats::Stats;
 use switches::Switches;
 use systray::Systray;
 
+use crate::common::mode::{MODE, Mode};
+
 pub struct Dashboard {
+    mode: Mode,
+
     calendar: Controller<Calendar>,
     media: Controller<Media>,
     quote: AsyncController<Quote>,
@@ -29,7 +33,9 @@ pub struct Dashboard {
 }
 
 #[derive(Debug)]
-pub enum DashboardMsg {}
+pub enum DashboardMsg {
+    SetMode(Mode),
+}
 
 #[relm4::component(pub)]
 impl SimpleComponent for Dashboard {
@@ -45,6 +51,9 @@ impl SimpleComponent for Dashboard {
             set_keyboard_mode: gtk4_layer_shell::KeyboardMode::OnDemand,
             set_title: Some("dwsh-dashboard"),
             set_namespace: Some("dwsh-dashboard"),
+
+            #[watch]
+            set_visible: model.mode.dashboard_should_show(),
 
             #[name(canvas)]
             gtk::Fixed {
@@ -66,8 +75,10 @@ impl SimpleComponent for Dashboard {
     fn init(
         _init: Self::Init,
         root: Self::Root,
-        _sender: ComponentSender<Self>,
+        sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
+        Self::watch_mode(&sender);
+
         let calendar = Calendar::builder().launch(()).detach();
         let media = Media::builder().launch(()).detach();
         let quote = Quote::builder().launch(()).detach();
@@ -76,6 +87,8 @@ impl SimpleComponent for Dashboard {
         let systray = Systray::builder().launch(()).detach();
 
         let model = Dashboard {
+            mode: *MODE.read(),
+
             calendar,
             media,
             quote,
@@ -89,6 +102,14 @@ impl SimpleComponent for Dashboard {
     }
 
     fn update(&mut self, message: Self::Input, _sender: ComponentSender<Self>) {
-        match message {}
+        match message {
+            DashboardMsg::SetMode(mode) => self.mode = mode,
+        }
+    }
+}
+
+impl Dashboard {
+    fn watch_mode(sender: &ComponentSender<Self>) {
+        MODE.subscribe(sender.input_sender(), |mode| DashboardMsg::SetMode(*mode));
     }
 }
