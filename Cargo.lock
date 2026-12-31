@@ -280,7 +280,7 @@ dependencies = [
 
 [[package]]
 name = "dwsh"
-version = "0.0.6"
+version = "0.0.7"
 dependencies = [
  "chrono",
  "clap",
@@ -302,7 +302,7 @@ dependencies = [
 
 [[package]]
 name = "dwsh-logout"
-version = "0.0.6"
+version = "0.0.7"
 dependencies = [
  "gtk4",
  "gtk4-layer-shell",

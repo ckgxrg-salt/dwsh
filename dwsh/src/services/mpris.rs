@@ -398,6 +398,15 @@ impl From<HashMap<String, OwnedVariant>> for Metadata {
     }
 }
 
+impl Metadata {
+    /// Checks if the MPRIS client has no track to play
+    pub(crate) fn has_no_track(&self) -> bool {
+        self.track_id
+            .as_ref()
+            .is_some_and(|id| id.as_str() == "/org/mpris/MediaPlayer2/TrackList/NoTrack")
+    }
+}
+
 struct Player {
     identity: String,
     desktop_entry: Option<String>,

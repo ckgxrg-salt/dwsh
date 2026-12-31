@@ -28,10 +28,12 @@ pub(super) struct Media {
     status: PlaybackStatus,
     position: MprisTime,
     length: Option<MprisTime>,
+
     can_go_previous: bool,
     can_control: bool,
     can_go_next: bool,
     can_seek: bool,
+    show_controls: bool,
 
     player_name: String,
     player_icon: Option<gio::Icon>,
@@ -172,6 +174,9 @@ impl SimpleComponent for Media {
                             set_halign: gtk::Align::Center,
                             set_valign: gtk::Align::Center,
 
+                            #[watch]
+                            set_visible: model.show_controls,
+
                             gtk::Button {
                                 set_height_request: 30,
                                 set_icon_name: "media-skip-backward-symbolic",
@@ -266,6 +271,7 @@ impl Media {
         self.artist = meta.artists.join(", ");
         self.title.clone_from(&meta.title);
         self.length = meta.length;
+        self.show_controls = !meta.has_no_track();
     }
 
     fn refresh_capabilities(&mut self) {
