@@ -22,6 +22,14 @@ window {
   padding: 0 10px;
 }
 
+.bar button.mode {
+  margin-top: 5px;
+  margin-right: 10px;
+  min-width: 40px;
+  padding: 0;
+  border-radius: 999px;
+}
+
 .bubble {
   margin-top: 5px;
   padding: 0 14px;
@@ -139,6 +147,28 @@ progressbar progress {
 }
 .switches button.active:hover {
   background-color: alpha(@popover_fg_color, 0.75);
+}
+
+button.mode.auto {
+  background-color: alpha(@blue_1, 0.2);
+  color: @blue_1;
+}
+button.mode.auto:hover {
+  background-color: alpha(@blue_1, 0.35);
+}
+button.mode.dashboard {
+  background-color: alpha(@purple_1, 0.2);
+  color: @purple_1;
+}
+button.mode.dashboard:hover {
+  background-color: alpha(@purple_1, 0.35);
+}
+button.mode.bar {
+  background-color: alpha(@orange_1, 0.2);
+  color: @orange_1;
+}
+button.mode.bar:hover {
+  background-color: alpha(@orange_1, 0.35);
 }
 
 .tray flowboxchild,

@@ -14,12 +14,14 @@ use crate::{
 };
 
 mod clock;
+mod current_window;
+mod switch;
 mod systray;
-mod title;
 
 use clock::Clock;
+use current_window::CurrentWindow;
+use switch::Switch;
 use systray::Systray;
-use title::CurrentWindow;
 
 impl Display for Mode {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -34,7 +36,8 @@ pub struct Bar {
     non_empty_workspace: bool,
     mode: Mode,
 
-    title: Controller<CurrentWindow>,
+    current_window: Controller<CurrentWindow>,
+    switch: Controller<Switch>,
     clock: Controller<Clock>,
     systray: AsyncController<Systray>,
 }
@@ -73,11 +76,14 @@ impl SimpleComponent for Bar {
                 add_css_class: "bar",
 
                 #[wrap(Some)]
-                set_start_widget = model.title.widget(),
+                set_start_widget = model.current_window.widget(),
                 #[wrap(Some)]
                 set_center_widget = model.clock.widget(),
                 #[wrap(Some)]
-                set_end_widget = model.systray.widget(),
+                set_end_widget = &gtk::Box {
+                    append = model.switch.widget(),
+                    append = model.systray.widget(),
+                }
             }
         }
     }
@@ -90,7 +96,8 @@ impl SimpleComponent for Bar {
         Self::watch_workspace_switch(&sender);
         Self::watch_mode(&sender);
 
-        let title = CurrentWindow::builder().launch(()).detach();
+        let switch = Switch::builder().launch(()).detach();
+        let current_window = CurrentWindow::builder().launch(()).detach();
         let clock = Clock::builder().launch(()).detach();
         let systray = Systray::builder().launch(()).detach();
 
@@ -98,7 +105,8 @@ impl SimpleComponent for Bar {
             non_empty_workspace: non_empty_workspace(&WORKSPACES.read()),
             mode: *MODE.read(),
 
-            title,
+            switch,
+            current_window,
             clock,
             systray,
         };

@@ -26,4 +26,12 @@ impl Mode {
     pub const fn dashboard_should_show(self) -> bool {
         !matches!(self, Self::Bar)
     }
+
+    pub const fn next(self) -> Self {
+        match self {
+            Self::Auto => Self::Bar,
+            Self::Bar => Self::Dashboard,
+            Self::Dashboard => Self::Auto,
+        }
+    }
 }

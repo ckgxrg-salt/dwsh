@@ -5,11 +5,14 @@ use relm4::prelude::*;
 
 use tokio::process::Command;
 
+use crate::common::mode::{MODE, Mode};
+
 pub(super) struct Switches {
     inhibit: bool,
     inhibit_cookie: u32,
     mpd: bool,
     cava: bool,
+    mode: Mode,
 }
 
 #[derive(Debug)]
@@ -17,6 +20,8 @@ pub(super) enum SwitchesMsg {
     Inhibit,
     Mpd,
     Cava,
+    CycleMode,
+    SetMode(Mode),
 }
 
 #[relm4::component(async, pub(super))]
@@ -70,6 +75,34 @@ impl SimpleAsyncComponent for Switches {
                     set_pixel_size: 64,
                 }
             },
+            attach[1, 1, 1, 1] = &gtk::Button {
+                add_css_class: "mode",
+                #[watch]
+                set_class_active: ("auto", matches!(model.mode, Mode::Auto)),
+                #[watch]
+                set_class_active: ("dashboard", matches!(model.mode, Mode::Dashboard)),
+                #[watch]
+                set_class_active: ("bar", matches!(model.mode, Mode::Bar)),
+
+                #[watch]
+                set_tooltip_text: match model.mode {
+                    Mode::Auto => Some("Auto mode\nClick to switch to Dashboard mode."),
+                    Mode::Bar => None,
+                    Mode::Dashboard => Some("Dashboard mode\nClick to switch to Bar mode."),
+                },
+
+                connect_clicked => SwitchesMsg::CycleMode,
+
+                gtk::Image {
+                    set_pixel_size: 64,
+                    #[watch]
+                    set_icon_name: match model.mode {
+                        Mode::Auto => Some("preferences-desktop-wallpaper-symbolic"),
+                        Mode::Bar => None,
+                        Mode::Dashboard => Some("view-reveal-symbolic"),
+                    },
+                }
+            },
         },
     }
 
@@ -78,11 +111,14 @@ impl SimpleAsyncComponent for Switches {
         root: Self::Root,
         sender: AsyncComponentSender<Self>,
     ) -> AsyncComponentParts<Self> {
+        MODE.subscribe(sender.input_sender(), |mode| SwitchesMsg::SetMode(*mode));
+
         let model = Self {
             inhibit: false,
             inhibit_cookie: 0,
             mpd: get_state("mpd.service").await,
             cava: get_state("cava.service").await,
+            mode: *MODE.read(),
         };
         let widgets = view_output!();
         AsyncComponentParts { model, widgets }
@@ -144,6 +180,13 @@ impl SimpleAsyncComponent for Switches {
                         .await;
                 }
                 self.cava = get_state("cava.service").await;
+            }
+            SwitchesMsg::CycleMode => {
+                self.mode = self.mode.next();
+                *MODE.write() = self.mode;
+            }
+            SwitchesMsg::SetMode(mode) => {
+                self.mode = mode;
             }
         }
     }
