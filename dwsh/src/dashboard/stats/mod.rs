@@ -3,12 +3,10 @@
 #[cfg(feature = "battery")]
 mod battery;
 
-use futures::stream::StreamExt;
 use gtk4::prelude::*;
 use relm4::prelude::*;
-use wayle_core::watch_all;
 
-use crate::services::wayle::sysinfo_service;
+use crate::services::sysinfo::{USAGE, Usage};
 
 pub(super) struct Stats {
     #[cfg(feature = "battery")]
@@ -18,10 +16,9 @@ pub(super) struct Stats {
 }
 
 #[relm4::component(pub(super))]
-impl Component for Stats {
+impl SimpleComponent for Stats {
     type Init = ();
-    type Input = ();
-    type CommandOutput = (f64, f64);
+    type Input = Usage;
     type Output = ();
 
     view! {
@@ -106,29 +103,12 @@ impl Component for Stats {
         ComponentParts { model, widgets }
     }
 
-    fn update_cmd(
-        &mut self,
-        message: Self::CommandOutput,
-        _sender: ComponentSender<Self>,
-        _root: &Self::Root,
-    ) {
-        (self.cpu, self.mem) = message;
+    fn update(&mut self, usage: Self::Input, _sender: ComponentSender<Self>) {
+        self.cpu = usage.cpu;
+        self.mem = usage.mem;
     }
 }
 
 fn watch_sysinfo(sender: &ComponentSender<Stats>) {
-    let service = sysinfo_service();
-    let mut stream = watch_all!(service, cpu, memory);
-
-    sender.command(|out, shutdown| {
-        shutdown
-            .register(async move {
-                while let Some(value) = stream.next().await {
-                    let cpu_val = f64::from(value.cpu.get().usage_percent / 100.0);
-                    let mem_val = f64::from(value.memory.get().usage_percent / 100.0);
-                    let _ = out.send((cpu_val, mem_val));
-                }
-            })
-            .drop_on_shutdown()
-    });
+    USAGE.subscribe(sender.input_sender(), |usage| *usage);
 }

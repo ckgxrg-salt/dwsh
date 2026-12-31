@@ -18,10 +18,10 @@ gtk4-layer-shell = "0.9"
 gtk4 = { version = "0.11", features = ["v4_22"] }
 
 wayle-core = "0.1"
-wayle-sysinfo = "0.1"
 wayle-systray = { version = "0.1", features = ["adapter-gtk"] }
 chrono = "0.4"
 niri-ipc = "=26.12.0"
+sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 zbus = { version = "6", default-features = false, features = ["tokio" , "proxy"] }
 
 tokio = { version = "1", features = ["full"] }

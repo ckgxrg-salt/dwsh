@@ -1,3 +1,5 @@
+//! Time service base on polling
+
 use chrono::{DateTime, Local};
 use relm4::SharedState;
 use std::time::Duration;

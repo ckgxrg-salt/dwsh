@@ -16,10 +16,10 @@ gtk4-layer-shell.workspace = true
 gtk4.workspace = true
 
 wayle-core.workspace = true
-wayle-sysinfo.workspace = true
 wayle-systray.workspace = true
 chrono.workspace = true
 niri-ipc.workspace = true
+sysinfo.workspace = true
 zbus.workspace = true
 
 tokio.workspace = true

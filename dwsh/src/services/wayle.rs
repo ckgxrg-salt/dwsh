@@ -1,15 +1,7 @@
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 use tokio::sync::OnceCell;
 
-use wayle_sysinfo::SysinfoService;
 use wayle_systray::SystemTrayService;
-
-static SYSINFO_SERVICE: OnceLock<Arc<SysinfoService>> = OnceLock::new();
-pub(crate) fn sysinfo_service() -> Arc<SysinfoService> {
-    SYSINFO_SERVICE
-        .get_or_init(|| Arc::new(SysinfoService::builder().build()))
-        .clone()
-}
 
 static TRAY_SERVICE: OnceCell<Arc<SystemTrayService>> = OnceCell::const_new();
 pub(crate) async fn tray_service() -> Arc<SystemTrayService> {
