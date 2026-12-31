@@ -49,7 +49,13 @@ async fn niri_service() -> io::Result<()> {
     }
 
     while let Some(line) = lines.next_line().await? {
-        let event = serde_json::from_str::<Event>(&line)?;
+        let event = match serde_json::from_str::<Event>(&line) {
+            Ok(event) => event,
+            Err(err) => {
+                eprintln!("received invalid niri event: {err}");
+                continue;
+            }
+        };
 
         match event {
             Event::WorkspacesChanged { .. }
